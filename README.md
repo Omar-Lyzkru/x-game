@@ -1,37 +1,24 @@
 # X
 
-A first-person sandbox about moving well. Run, bunny hop, wall-run, flip knives, smoke, drive, rob a bank. The world is endless and built as you go. "X" is a placeholder name (change it in `app/js/state.js` and `package.json`).
+## Windows
 
-## Play
+1. Download [X-windows-setup.exe](https://github.com/Omar-Lyzkru/x-game/releases/download/latest/X-windows-setup.exe).
+2. Open it. If Windows shows a warning, click **More info**, then **Run anyway**.
 
-Download from the `latest` release:
+No install: download [X-windows.zip](https://github.com/Omar-Lyzkru/x-game/releases/download/latest/X-windows.zip), unzip it, and open `X.exe`.
 
-- **Windows:** `X-windows-setup.exe` installs it, or unzip `X-windows.zip` and run `X.exe`. The app is not signed, so Windows may ask you to confirm.
-- **Linux:** make `X-linux.AppImage` executable and run it, or unpack `X-linux.tar.gz` and run `x-game`.
+## Linux
 
-## Controls
-
-| Key | Does |
-| --- | --- |
-| WASD | Move, and steer in the air |
-| Space | Jump, double jump, hold to bunny hop |
-| C or Shift | Slide |
-| Left / right click | Hit or shoot / throw a knife or aim |
-| F, R | Tricks, reload |
-| Q | Left hand: smoke, drink, or a gesture when empty |
-| X | Flick the cigarette away |
-| E | Inventory |
-| G | Buy, rob, get in or out |
-| 1–9, wheel, Z | Hotbar, drop |
-| T, H, F3, F11 | Respawn, hide HUD, stats, fullscreen |
-
-## Work on it
+1. Download [X-linux.AppImage](https://github.com/Omar-Lyzkru/x-game/releases/download/latest/X-linux.AppImage).
+2. In the folder you saved it to, run:
 
 ```bash
-npm install
-npm start
+chmod +x X-linux.AppImage
+./X-linux.AppImage
 ```
 
-`npm test` plays the game with a robot (needs Playwright). Every push to `main` rebuilds the downloads.
+If it does not start, download [X-linux.tar.gz](https://github.com/Omar-Lyzkru/x-game/releases/download/latest/X-linux.tar.gz), unpack it, and run `x-game`.
 
-Uses [three.js](https://threejs.org) (MIT) and the Jersey 20 font (OFL). Both licences are in `app/`.
+## Updating
+
+Download it again from the same links. They always have the newest version.
