@@ -1,0 +1,57 @@
+{
+  "name": "x-game",
+  "productName": "X",
+  "version": "0.1.0",
+  "description": "Retro first-person movement sandbox. X is a placeholder name.",
+  "main": "main.cjs",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/playtest.cjs",
+    "dist:linux": "electron-builder --linux --publish never",
+    "dist:win": "electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "game.x.placeholder",
+    "productName": "X",
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "app/**/*",
+      "build/icon.png"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "electronLanguages": [
+      "en-US"
+    ],
+    "compression": "normal",
+    "linux": {
+      "target": [
+        "AppImage",
+        "tar.gz"
+      ],
+      "category": "Game",
+      "artifactName": "X-linux.${ext}",
+      "executableName": "x-game"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ],
+      "artifactName": "X-windows.${ext}"
+    },
+    "nsis": {
+      "artifactName": "X-windows-setup.${ext}",
+      "oneClick": true,
+      "perMachine": false
+    },
+    "publish": null
+  }
+}

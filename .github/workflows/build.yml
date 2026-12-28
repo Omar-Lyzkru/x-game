@@ -1,0 +1,38 @@
+# Every push to main builds the Linux and Windows apps and puts them on the "latest" release.
+name: Build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest, script: 'dist:linux', files: 'dist/X-linux.*' }
+          - { os: windows-latest, script: 'dist:win', files: 'dist/X-windows*.*' }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run ${{ matrix.script }}
+      - uses: actions/upload-artifact@v4
+        with: { name: '${{ matrix.os }}', path: '${{ matrix.files }}', if-no-files-found: error }
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - run: |
+          rm -f out/*.blockmap
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "X, latest build" --notes "Built automatically from main." --target "$GITHUB_SHA"
+          gh release upload latest out/* --clobber
