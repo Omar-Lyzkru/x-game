@@ -32,3 +32,6 @@ dl{display:grid;grid-template-columns:150px 1fr;gap:2px 12px;margin:0}dt{color:#
 .sm{left:var(--e);width:14px;height:14px;bottom:auto!important;background:#cfc8bc;opacity:0;animation:sm 2.4s infinite linear}.sm.b{animation-delay:.8s}.sm.c{animation-delay:1.6s}@keyframes sm{0%{transform:translate(0,0) scale(.4);opacity:.6}50%{transform:translate(10px,-44px) scale(1.2)}to{transform:translate(-6px,-96px) scale(2.2);opacity:0}}
 @media(prefers-reduced-motion:reduce){.sm{animation:none}}
 @media(max-height:760px){h1{font-size:230px;padding-bottom:3vh}button{font-size:30px}dl{font-size:19px}}
+
+/* the held item name would show through the open bag */
+body:has(#inv:not([hidden])) #name{visibility:hidden}
