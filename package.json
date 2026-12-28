@@ -52,6 +52,6 @@
       "oneClick": true,
       "perMachine": false
     },
-    "publish": null
+    "publish": []
   }
 }
