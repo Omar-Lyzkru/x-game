@@ -8,3 +8,4 @@ const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } cat
 export const saveOpt = () => write('x-options', opt);
 export const loadGame = () => read('x-save');
 export const saveGame = d => write('x-save', d);
+export const ui = { toast() { }, hp() { }, cash() { } }; // messages on the HUD: ui.js fills these in

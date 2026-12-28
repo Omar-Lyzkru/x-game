@@ -1,9 +1,9 @@
 // Boot, input and the frame loop.
 import { THREE, V, renderer, cam, resize, makeTextures, draw, post, stream, resetWorld, findStart, readyAround, terrain, chunks, tick as worldTick, setClock, clock, ray, scene } from './world.js';
-import { G, opt, loadGame, saveGame } from './state.js'; import { P, MV, feel, sim, gather, jumpKey, respawn } from './player.js'; import { snd } from './audio.js'; import { updateFx, clearFx, puff, ps } from './fx.js'; import * as items from './items.js'; import { inv, starter, changed, give, held, take } from './inventory.js';
-import * as vm from './viewmodel.js'; import * as vh from './vehicles.js'; import * as places from './places.js'; import * as ui from './ui.js'; import { sin, cos, max, min, ceil, clamp, damp, hypot, abs } from './util.js';
+import { G, opt, loadGame, saveGame } from './state.js'; import { P, MV, feel, sim, gather, jumpKey, respawn } from './player.js'; import { snd } from './audio.js'; import { updateFx, clearFx, puff, ps } from './fx.js'; import * as items from './items.js'; import { inv, HOT, starter, changed, give, held, take } from './inventory.js';
+import * as vm from './viewmodel.js'; import * as vh from './vehicles.js'; import * as places from './places.js'; import * as ui from './ui.js'; import * as health from './health.js'; import { sin, cos, max, min, ceil, clamp, damp, hypot, abs } from './util.js';
 const { $ } = ui, K = G.K, cv = $('c'), wait = () => new Promise(r => setTimeout(r, 0));
-const tips = ['Hold Space to bunny hop. Every hop adds speed.', 'Fire the shotgun at the floor in mid-air to go higher.', 'Tap Q for a smoke ring. Hold it for a cloud.', 'You can slide by holding C. Land in a slide to keep your speed.', 'Banks have a vault in the back. It takes a few seconds to crack.', 'On a motorbike, W and S tip you forward and back in the air.', 'Jump off a moving bike and you keep its speed.', 'Run at a wall and hold W to climb it. Jump to kick off.', 'Energy drinks make you faster for 20 seconds.', 'E opens your inventory. Shift-click moves things quickly.'];
+const tips = ['Hold Space to bunny hop. Every hop adds speed.', 'Fire the shotgun at the floor in mid-air to go higher.', 'Tap Q for a smoke ring. Hold it for a cloud.', 'You can slide by holding C. Land in a slide to keep your speed.', 'Nothing heals you but a cigarette. Hold Q to inhale.', 'Falling far? Land in a slide and it hurts a lot less.', 'Banks have a vault in the back. It takes a few seconds to crack.', 'On a motorbike, W and S tip you forward and back in the air.', 'Jump off a moving bike and you keep its speed.', 'Run at a wall and hold W to climb it. Jump to kick off.', 'Energy drinks make you faster for 20 seconds.', 'E opens your inventory. Shift-click moves things quickly.'];
 $('loadtip').textContent = tips[Math.random() * tips.length | 0];
 const bar = (v, s) => { $('burn').style.setProperty('--p', v); $('loadword').textContent = s };
 export async function enterWorld(kind, seed, save) {
@@ -15,14 +15,15 @@ export async function enterWorld(kind, seed, save) {
   P.spawn.set(x, y + .6, z); respawn(); let far = 0; for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, h = ray(near.set(x, y + 1.8, z), V(-sin(a), -.03, -cos(a)), 130), t = h ? h.t : 131 + i % 5; if (t > far) { far = t; P.yaw = a } } if (save) P.yaw = save.yaw;
   G.loaded = true; bar(1, 'Ready'); worldTick(0); changed(); vm.view(.016); await wait(); $('load').hidden = true;
 }
-const store = () => { if (G.loaded) saveGame({ seed: G.seed, p: P.p.toArray(), yaw: P.yaw, clock, cash: G.cash, s: inv.s, off: inv.off, wear: inv.wear }) };
+const store = () => { if (G.loaded) saveGame({ seed: G.seed, p: P.p.toArray(), yaw: P.yaw, clock, cash: G.cash, s: inv.s, off: inv.off, wear: inv.wear, hp: health.hp.v }) };
 setInterval(store, 10000); addEventListener('beforeunload', store); addEventListener('pagehide', store);
 
 /* ---------- loop ---------- */
 let prev = 0, want = false;
 export function tick(dt) {
-  G.time += dt;
+  G.time += dt; const out = health.hp.out > 0;
   if (G.playing) {
+    post.uniforms.tint.value = health.update(dt, () => { clearKeys(); vm.C.st = 'none'; if (P.ride) vh.dismount(); respawn() }); if (out) { clearKeys(); P.v.x *= .96; P.v.z *= .96 }
     if (P.ride) vh.rideSteps(dt); else { gather(); const n = max(1, ceil(dt * 120)); for (let i = 0; i < n; i++)sim(dt / n) }
     if (!G.invOpen && (want || (G.mouseL && vm.auto()))) { vm.attack(want); want = false } vm.view(dt); places.updatePlaces(dt); vh.updateVehicles(dt); worldTick(dt);
     const sp = P.v.length(); post.uniforms.rush.value = damp(post.uniforms.rush.value, clamp((sp - 20) / 25, 0, 1), 6, dt); snd.loops(sp, P.slide && P.ground || !!P.ride?.slip && P.ground, P.ride?.type, vh.revs(), places.sirenLevel()); if (P.slide && P.ground && Math.random() < .6) puff(P.p, 1); updateFx(dt, G.time); ui.hud(dt);
@@ -40,23 +41,23 @@ document.addEventListener('pointerlockchange', () => { if (locked()) { $('go').t
 async function play() { snd.start(); if (!G.loaded) return; await lock() }
 $('go').onclick = play;
 $('new').addEventListener('click', e => { const b = e.target.closest('[data-start]'); if (!b) return; snd.start(); G.paused = false; const seed = $('seed').value.trim(); lock(); setPlay(false); enterWorld(b.dataset.start, seed).then(() => { store(); if (locked()) setPlay(true); else ui.page('main') }) });
-$('reset').onclick = () => { starter(); changed(); store(); ui.page('main') }; $('full').onclick = () => window.desktop ? window.desktop.fullscreen() : document.documentElement.requestFullscreen?.(); $('quit').onclick = () => { store(); window.desktop ? window.desktop.quit() : close() };
+$('reset').onclick = () => { starter(); health.hp.v = 100; changed(); store(); ui.page('main') }; $('full').onclick = () => window.desktop ? window.desktop.fullscreen() : document.documentElement.requestFullscreen?.(); $('quit').onclick = () => { store(); window.desktop ? window.desktop.quit() : close() };
 function toggleInv() { if (G.invOpen) { ui.openInv(false); lock() } else { clearKeys(); ui.openInv(true); document.exitPointerLock() } }
 addEventListener('keydown', e => {
   if (!G.playing) return; if (!e.ctrlKey && !e.metaKey && !e.altKey && !/^F\d/.test(e.key)) e.preventDefault(); if (e.key === 'F3') { opt.fps = !opt.fps; $('fps').checked = opt.fps; return } if (e.repeat) return; const c = e.code;
-  if (G.invOpen) { if (c === 'KeyE' || c === 'Escape' || c === 'Tab') toggleInv(); else ui.invKey(e); return } K[c] = true;
-  if (c === 'Space') { if (!P.ride) jumpKey() } else if (/^Digit[1-9]$/.test(c)) vm.select(+c[5] - 1); else if (c === 'KeyE' || c === 'Tab') toggleInv(); else if (c === 'KeyF') vm.trickKey(); else if (c === 'KeyR') vm.reload(); else if (c === 'KeyQ') vm.leftKey(true); else if (c === 'KeyX') vm.cigFlick(); else if (c === 'KeyG') places.interactKey(); else if (c === 'KeyT') respawn(); else if (c === 'KeyH') $('hud').hidden = !$('hud').hidden; else if (c === 'KeyZ') { const s = held(); if (s) { places.throwItem({ id: s.id, n: 1 }); take(s) } }
+  if (G.invOpen) { if (c === 'KeyE' || c === 'Escape' || c === 'Tab') toggleInv(); else ui.invKey(e); return } if (health.hp.out > 0) return; K[c] = true;
+  if (c === 'Space') { if (!P.ride) jumpKey() } else if (/^Digit[1-6]$/.test(c)) vm.select(+c[5] - 1); else if (c === 'KeyE' || c === 'Tab') toggleInv(); else if (c === 'KeyF') vm.trickKey(); else if (c === 'KeyR') vm.reload(); else if (c === 'KeyQ') vm.leftKey(true); else if (c === 'KeyX') vm.cigFlick(); else if (c === 'KeyG') places.interactKey(); else if (c === 'KeyT') respawn(); else if (c === 'KeyH') $('hud').hidden = !$('hud').hidden; else if (c === 'KeyZ') { const s = held(); if (s) { places.throwItem({ id: s.id, n: 1 }); take(s) } }
 });
 addEventListener('keyup', e => { K[e.code] = false; if (e.code === 'KeyQ') vm.leftKey(false) }); addEventListener('blur', clearKeys);
 document.addEventListener('mousemove', e => { if (!locked() || !G.playing) return; const x = e.movementX, y = e.movementY; if (abs(x) > 600 || abs(y) > 600) return; const s = .0021 * opt.sens * (G.zoomOn ? .6 : 1); P.yaw -= x * s; P.pitch = clamp(P.pitch - y * s, -1.55, 1.55); vm.mouse(x, y) });
-document.addEventListener('mousedown', e => { if (!G.playing || G.invOpen) return; e.preventDefault(); if (!locked()) { lock(); return } if (e.button === 0) G.mouseL = want = true; else if (e.button === 2) vm.alt() }); document.addEventListener('mouseup', e => { if (e.button === 0) G.mouseL = false; else if (e.button === 2) G.zoomOn = false }); addEventListener('contextmenu', e => e.preventDefault());
-let wh = 0; addEventListener('wheel', e => { if (!G.playing || G.invOpen || performance.now() - wh < 45) return; wh = performance.now(); vm.select((inv.sel + (e.deltaY > 0 ? 1 : 8)) % 9) }, { passive: true });
+document.addEventListener('mousedown', e => { if (!G.playing || G.invOpen) return; e.preventDefault(); if (!locked()) { lock(); return } if (health.hp.out > 0) return; if (e.button === 0) G.mouseL = want = true; else if (e.button === 2) vm.alt() }); document.addEventListener('mouseup', e => { if (e.button === 0) G.mouseL = false; else if (e.button === 2) G.zoomOn = false }); addEventListener('contextmenu', e => e.preventDefault());
+let wh = 0; addEventListener('wheel', e => { if (!G.playing || G.invOpen || performance.now() - wh < 45) return; wh = performance.now(); vm.select((inv.sel + (e.deltaY > 0 ? 1 : HOT - 1)) % HOT) }, { passive: true });
 
 /* ---------- boot ---------- */
 (async () => {
   try {
-    resize(); bar(.04, 'Loading'); await document.fonts.load('20px "Jersey 20"').catch(() => { }); await wait(); makeTextures(); bar(.2, 'Growing hands'); await wait(); vh.initVehicles(); vh.initCockpit(); const sv = loadGame(); if (sv?.s) { const ok = s => s && items.ITEMS[s.id] ? s : null; inv.s = sv.s.map(ok); inv.off = ok(sv.off); inv.wear = { top: ok(sv.wear?.top), gloves: ok(sv.wear?.gloves), wrist: ok(sv.wear?.wrist) }; G.cash = sv.cash | 0 } else starter();
+    resize(); bar(.04, 'Loading'); await document.fonts.load('20px "Jersey 20"').catch(() => { }); await wait(); makeTextures(); bar(.2, 'Growing hands'); await wait(); vh.initVehicles(); vh.initCockpit(); const sv = loadGame(); if (sv?.s) { const ok = s => s && items.ITEMS[s.id] ? s : null; inv.s = sv.s.map(ok); inv.off = ok(sv.off); inv.wear = { top: ok(sv.wear?.top), gloves: ok(sv.wear?.gloves), wrist: ok(sv.wear?.wrist) }; G.cash = sv.cash | 0; health.hp.v = clamp(sv.hp ?? 100, 1, 100) } else starter();
     vm.initHands(); bar(.36, 'Stocking the shelves'); await wait(); items.makeIcons(); await wait(); ui.hotbar(); await enterWorld('city', sv?.seed, sv); requestAnimationFrame(loop); G.ready = true;
   } catch (e) { console.error(e); $('loadword').textContent = 'Could not start: ' + e.message }
 })();
-window.game = { G, P, K, MV, opt, inv, vm, vh, places, items, ui, cam, chunks, ps, tick, draw, setPlay, enterWorld, jumpKey, respawn, give, changed, setClock, terrain, renderer, ray, scene, feel, store };
+window.game = { G, P, K, MV, opt, inv, vm, vh, places, items, ui, health, cam, chunks, ps, tick, draw, setPlay, enterWorld, jumpKey, respawn, give, changed, setClock, terrain, renderer, ray, scene, feel, store };

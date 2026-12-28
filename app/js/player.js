@@ -1,7 +1,7 @@
 // On-foot movement. MV holds every number that decides how it feels.
 import { V, terrain, chunks, key, gatherBoxes } from './world.js';
 import { T, sin, cos, abs, min, max, floor, hypot, sign, clamp, mix, exp, rnd, topOf, CS } from './util.js';
-import { G } from './state.js'; import { snd } from './audio.js'; import { part, puff } from './fx.js';
+import { G } from './state.js'; import { snd } from './audio.js'; import { fell } from './health.js'; import { part, puff } from './fx.js';
 export const MV = { run: 10, knife: 11.5, accel: 85, friction: 8, gravity: 26, jump: 9.4, air: 9, steer: 3.6, airAccel: 26, hop: .45, soft: 34, slideBoost: 5, slideFric: .55, wallGrav: .16, wallRun: 13, kick: 9.5, step: .65, mantle: 1.35 };
 const R0 = .4, HT = 1.8, HS = 1, K = G.K;
 export const P = { p: V(), v: V(), yaw: 0, pitch: 0, ground: false, n: V(0, 1, 0), h: HT, slide: false, slideCD: 0, coyote: 0, buf: 0, jumps: 1, wall: null, wallT: 0, wallCD: 0, climb: 0, running: false, step: 0, air: 0, ride: null, boost: 0, spawn: V(), speed: MV.knife };
@@ -72,11 +72,12 @@ export function sim(dt) {
     if (y0 >= t - .3 && t > g - .001) { g = t; earth = false; n.set(0, 1, 0); if (b.w) { const m = (b.y1 - b.y0) / (b.w.ax ? b.z1 - b.z0 : b.x1 - b.x0) * b.w.dir; if (p.x >= b.x0 && p.x <= b.x1 && p.z >= b.z0 && p.z <= b.z1) n.set(b.w.ax ? 0 : -m, 1, b.w.ax ? -m : 0).normalize() } }
     else if (v.y > 0 && y0 + P.h <= b.y0 + .02 && p.y + P.h > b.y0) { p.y = b.y0 - P.h - .002; v.y = 0 }
   }
-  const steep = earth && n.y < .66; P.ground = false; const gap = p.y - g, rel = v.x * n.x + v.y * n.y + v.z * n.z;
-  if (gap <= 0) { p.y = g; if (rel < 0) { v.x -= n.x * rel; v.y -= n.y * rel; v.z -= n.z * rel } if (steep) { P.wall = n.clone().setY(0).normalize(); P.jumps = 1 } else if (rel <= .5) { P.ground = true; if (!was) land(-vy0) } }
+  let thud = 0; const steep = earth && n.y < .66; P.ground = false; const gap = p.y - g, rel = v.x * n.x + v.y * n.y + v.z * n.z;
+  if (gap <= 0) { p.y = g; if (rel < 0) { v.x -= n.x * rel; v.y -= n.y * rel; v.z -= n.z * rel } if (steep) { P.wall = n.clone().setY(0).normalize(); P.jumps = 1 } else if (rel <= .5) { P.ground = true; if (!was) { land(-vy0); thud = min(-vy0, -rel) } } }
   else if (was && !steep && v.y <= vy0 + .01 && gap < (hypot(v.x, v.z) > 15 ? .12 : .45) && rel < 3 && P.air === 0) { p.y = g; P.ground = true }
   P.n.copy(P.ground ? n : tn.set(0, 1, 0)); if (P.ground) P.running = false;
-  const c = chunks.get(key(floor(p.x / CS), floor(p.z / CS))); if (c) for (const q of c.pads) if (abs(p.y - q.y) < .7 && hypot(p.x - q.x, p.z - q.z) < q.r && v.y < q.v * .5) { v.y = q.v; P.ground = false; P.coyote = 0; P.jumps = 1; P.air = .01; padFx(q) }
+  const c = chunks.get(key(floor(p.x / CS), floor(p.z / CS))); if (c) for (const q of c.pads) if (abs(p.y - q.y) < .7 && hypot(p.x - q.x, p.z - q.z) < q.r && v.y < q.v * .5) { v.y = q.v; P.ground = false; P.coyote = 0; P.jumps = 1; P.air = .01; thud = 0; padFx(q) }
+  if (thud > 0) fell(thud, P.slide || K.ShiftLeft || K.ShiftRight || K.KeyC);
   if (p.y < terrain(p.x, p.z) - 20) respawn();
 }
 export function padFx(q) { snd.play('pad'); feel.land -= .3; for (let i = 0; i < 14; i++)part(q.x + rnd(-1, 1), q.y, q.z + rnd(-1, 1), rnd(-1, 1), rnd(6, 16), rnd(-1, 1), q.c, rnd(.08, .2), .6, { k: 1, add: 1 }) }

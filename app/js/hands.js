@@ -1,7 +1,7 @@
 // Hands: a smooth mesh is grown from a distance field at load time, then skinned so every finger bends.
 // Hand space is a right hand held out for a handshake: fingers -Z, thumb up +Y, palm facing -X, wrist at 0.
 import { THREE, V } from './world.js';
-import { T, PI, sin, cos, abs, min, max, floor, clamp, mix, smooth, sqrt, hypot } from './util.js';
+import { T, PI, sin, cos, abs, min, max, floor, clamp, mix, smooth, sqrt, hypot } from './util.js'; import { GRIPS } from './grips.js';
 
 const fingers = [ // knuckle, fan angle, segment lengths, radius
   { k: [.0015, .0305, -.086], fan: .1, l: [.042, .026, .021], r: .0091 },
@@ -45,7 +45,9 @@ export function buildHand() { // surface nets
 }
 // poses: four fingers of three bends, how closed the fan is, then thumb x y z and its two bends
 const P = (i, m, r, p, s, t) => [...i, ...m, ...r, ...p, s, ...t];
+export { GRIPS };
 export const POSE = {
+  ...Object.fromEntries(Object.entries(GRIPS).map(([k, g]) => ['g_' + k, g.pose])),
   relax: P([.28, .42, .25], [.36, .5, .3], [.44, .56, .34], [.5, .6, .36], .45, [0, .1, 0, .15, .2]),
   open: P([-.05, .08, .05], [-.02, .08, .05], [0, .1, .05], [.05, .12, .08], -.4, [0, -.35, .2, 0, 0]),
   grip: P([1.05, 1.5, .85], [1.12, 1.5, .85], [1.16, 1.5, .85], [1.2, 1.5, .85], 1, [-.15, .35, -.25, .5, .5]),
@@ -68,24 +70,30 @@ const mat = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 14, spe
 export const TOPS = { hoodie_navy: [0x55688c, 0x3d4c6c], hoodie_red: [0xb03038, 0x7c2028], hoodie_black: [0x34343c, 0x222228], hoodie_lilac: [0xa088c8, 0x7a649c], hoodie_green: [0x4c7850, 0x365838], jacket: [0x4a3226, 0x30201a], suit: [0x24262e, 0xf0ede4], tank: null };
 export const GLOVES = { gloves_black: 0x26262c, gloves_red: 0xa82830, gloves_white: 0xe8e8e4 };
 
+/* the live shape of a hand as capsules in world space: used to fit and to check grips */
+export function capsules(h) {
+  const out = [], b = h.bones; b[0].updateWorldMatrix(true, true);
+  for (let f = 0; f < 5; f++)for (let s = 0; s < 3; s++) { const o = b[1 + f * 3 + s], c = prims[f * 3 + s]; out.push({ f, s, a: o.localToWorld(V()), b: o.localToWorld((f < 4 ? fingers[f].d : TD).clone().multiplyScalar(c.a.distanceTo(c.b))), ra: c.ra, rb: c.rb }) }
+  for (const c of palm) out.push({ f: -1, s: 0, a: b[0].localToWorld(c.a.clone()), b: b[0].localToWorld(c.b.clone()), ra: c.ra, rb: c.rb }); return out;
+}
 export function makeHand(left) {
   const group = new THREE.Group(), flip = new THREE.Group(), body = new THREE.Group(); if (left) flip.scale.x = -1; group.add(flip); flip.add(body); body.position.set(.0275, 0, .075);
   const geo = handGeo.clone(); geo.userData = handGeo.userData; const root = new THREE.Bone(), bones = [root]; for (let f = 0; f < 5; f++) { let par = root, at = f < 4 ? V(...fingers[f].k) : TB; for (let s = 0; s < 3; s++) { const b = new THREE.Bone(); b.position.copy(at); par.add(b); bones.push(b); par = b; at = (f < 4 ? fingers[f].d : TD).clone().multiplyScalar(f < 4 ? fingers[f].l[s] : TL[s]) } }
   const cut = { value: 1 }, sm = mat.clone(); sm.onBeforeCompile = s => { s.uniforms.uCut = cut; s.vertexShader = s.vertexShader.replace('void main() {', 'varying float vCut;void main() { vCut = position.z;'); s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vCut;uniform float uCut;void main() { if (vCut > uCut) discard;') };
   const skin = new THREE.SkinnedMesh(geo, sm); skin.frustumCulled = false; body.add(skin); skin.add(root); body.updateMatrixWorld(true); skin.bind(new THREE.Skeleton(bones));
   const grip = new THREE.Group(); group.add(grip); const cig = new THREE.Group(); cig.position.copy(fingers[1].d).multiplyScalar(.019).add(V(0, .0115, 0)); bones[5].add(cig);
-  let arm = null, extra = null; const cur = [...POSE.relax], q = new THREE.Quaternion(), qa = new THREE.Quaternion();
-  const h = { group, grip, cig, bones, body, pose: 'relax', speed: 20, twitch: 0,
+  const wristJ = new THREE.Group(); wristJ.position.z = .03; body.add(wristJ); let arm = null, extra = null; const cur = [...POSE.relax], q = new THREE.Quaternion(), qa = new THREE.Quaternion();
+  const h = { group, grip, cig, bones, body, wrist: wristJ, pose: 'relax', speed: 20, twitch: 0,
     style({ skin: sk = 1, top = 'hoodie_navy', gloves, wrist }) {
       const c = new THREE.Color(SKIN[sk]), gl = gloves && new THREE.Color(GLOVES[gloves]), { ao, part } = geo.userData, N = ao.length, col = new Float32Array(N * 3), P = geo.attributes.position, a = new THREE.Color();
       for (let i = 0; i < N; i++) { const g = gl && (part[i] === 0 || part[i] === 5 || part[i] === 1); a.copy(g ? gl : c); if (!g) { if (part[i] === 5 || part[i] === 3) { a.r *= 1.02; a.g *= .87; a.b *= .83 } if (part[i] === 4) { a.r = a.r * .6 + .4; a.g = a.g * .7 + .2; a.b = a.b * .7 + .19 } } const s = .5 + .5 * ao[i]; col.set([a.r * s, a.g * s * (g ? 1 : .96 + .04 * ao[i]), a.b * s * (g ? 1 : .92 + .08 * ao[i])], i * 3) } geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      if (arm) { body.remove(arm); arm.geometry.dispose() } if (extra) body.remove(extra); extra = null; const t = TOPS[top]; const z0 = wrist ? .052 : .03; cut.value = t ? z0 + .009 : .06;
+      if (arm) { wristJ.remove(arm); arm.geometry.dispose() } if (extra) wristJ.remove(extra); extra = null; const t = TOPS[top]; const z0 = wrist ? .052 : .03; cut.value = t ? z0 + .017 : .06;
       if (!t) arm = new THREE.Mesh(tube([[.03, .0245], [.05, .0262], [.08, .0265], [.14, .031], [.22, .037], [.32, .04], [.45, .038], [.6, .045]], 14, SKIN[sk]), mat);
       else { const [A, B] = t, suit = top === 'suit', r = suit ? [[z0 - .006, .024, B], [z0 - .008, .0325, B], [z0 + .012, .033, B], [z0 + .012, .036, A]] : [[z0 + .006, .022, B], [z0, .031, B], [z0 + .007, .0335, B], [z0 + .034, .0335, B], [z0 + .042, .037, A]]; for (let i = 1; i < 13; i++)r.push([z0 + .042 + i * .045, .038 + i * .0017 + (i % 2) * .0014, A]); arm = new THREE.Mesh(tube(r, 16, A, suit ? .015 : .045), top === 'jacket' ? shiny.clone() : cloth); if (top === 'jacket') { arm.material.shininess = 30; arm.material.specular.set(0x443830); arm.material.side = THREE.DoubleSide } }
-      body.add(arm);
+      wristJ.add(arm); arm.position.z = -.03;
       if (wrist === 'watch') { extra = new THREE.Group(); const b = new THREE.Mesh(new THREE.TorusGeometry(.0245, .0042, 6, 18), new THREE.MeshPhongMaterial({ color: 0xe0a838, shininess: 90, specular: 0xffe8b0 })); b.scale.set(.86, 1.15, 1.8); const f = new THREE.Mesh(new THREE.CylinderGeometry(.0145, .0155, .008, 16), b.material); f.rotation.z = PI / 2; f.position.x = .023; const d = new THREE.Mesh(new THREE.CylinderGeometry(.0115, .0115, .0086, 16), new THREE.MeshPhongMaterial({ color: 0x16302c, shininess: 80, specular: 0xffffff })); d.rotation.z = PI / 2; d.position.x = .0235; extra.add(b, f, d); extra.position.z = .034 }
       if (wrist === 'bands') { extra = new THREE.Group();[0xe83860, 0x38c8e0, 0xf0d040].forEach((c, i) => { const b = new THREE.Mesh(new THREE.TorusGeometry(.0235, .0033, 6, 16), new THREE.MeshPhongMaterial({ color: c })); b.scale.set(.88, 1.16, 1); b.rotation.x = (i - 1) * .12; b.position.z = .024 + i * .0085; extra.add(b) }) }
-      if (extra) body.add(extra);
+      if (extra) { wristJ.add(extra); extra.position.z -= .03 }
     },
     update(dt, snapNow) {
       const p = POSE[h.pose] || POSE.relax, k = snapNow ? 1 : 1 - Math.exp(-h.speed * dt); for (let i = 0; i < p.length; i++)cur[i] += (p[i] - cur[i]) * k;
