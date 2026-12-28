@@ -45,7 +45,7 @@ function cash() { if (!B.line.length) return; const p = Math.round(B.pts * B.lin
 function start(k) { B.flip = { k: TRICKS[k], t: 0 }; snd.play('flip') }
 /* F: a kickflip, or another flip with a direction held. From the ground or a rail it pops first */
 export function flipKey() { const k = duck() ? 'imp' : K.KeyA ? 'heel' : K.KeyD ? 'tre' : K.KeyS ? 'shuv' : 'kick'; if (B.flip) { B.next = k; return } if (P.ground || B.grind || P.coyote > 0) { P.buf = 0; pop() } start(k) }
-export function pop(side = 0) { const v = P.v; if (B.grind) { endGrind(); if (side) { v.x += cos(P.yaw) * side * 3.2; v.z -= sin(P.yaw) * side * 3.2 } } v.y = max(v.y, 0) * .6 + SK.pop + B.crouch * SK.charge; P.ground = false; P.coyote = 0; P.buf = 0; P.air = .001; B.crouch *= .3; B.spin = 0; snd.play('pop'); feel.kick(.012, 0) }
+export function pop(side = 0) { const v = P.v; if (B.grind) { endGrind(); if (side) { v.x += cos(P.yaw) * side * 3.2; v.z -= sin(P.yaw) * side * 3.2 } } v.y = max(v.y, 0) * .6 + SK.pop + B.crouch * SK.charge; P.ground = false; P.coyote = 0; P.buf = 0; P.air = .001; B.crouch *= .3; B.spin = 0; snd.play('ollie'); feel.kick(.012, 0) }
 /* on the ground, before the shared collision code moves you */
 export function rollStep(dt, f, r) {
   const v = P.v, dk = duck(); let sp = hypot(v.x, v.z); const w = -r * SK.turn / (1 + sp * .045); B.lean = damp(B.lean, r * min(sp / 6, 1), 7, dt); P.yaw += w * dt; B.yaw += w * dt;

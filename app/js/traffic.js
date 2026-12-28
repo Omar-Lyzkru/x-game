@@ -2,11 +2,16 @@
 import { THREE, V, scene, dyn, cam, uNight } from './world.js'; import { PI, sin, cos, abs, min, max, floor, hypot, clamp, rnd, isCity, CS } from './util.js';
 import { P, feel, blocked } from './player.js'; import { vehicles, setBox } from './vehicles.js'; import { hurt } from './health.js'; import { snd } from './audio.js';
 export const TR = { count: 16, lane: 1.75, speed: 10.5, brake: 13, acc: 4.5, near: 60, far: 210 };
-const D = [[0, -1], [1, 0], [0, 1], [-1, 0]], IN = 7, cars = [], locks = new Map(), KIND = ['car', 'taxi', 'hatch', 'taxi', 'wagon', 'suv', 'coupe', 'car', 'pickup', 'van', 'truck', 'muscle', 'police'], COL = [0xc8303a, 0xe8e4dc, 0x3060a0, 0x282830, 0x3a7858, 0x8a9098, 0x6a2838, 0xb8a078, 0x58a0a8, 0xd87838];
-const road = (i, j, d) => { const [x, z] = D[d]; if (z) { const r = z < 0 ? j - 1 : j; return isCity(i, r) && isCity(i - 1, r) } const c = x < 0 ? i - 1 : i; return isCity(c, j) && isCity(c, j - 1) }; // is there a street leaving crossing i,j that way
+export const D = [[0, -1], [1, 0], [0, 1], [-1, 0]]; const IN = 7, cars = [], locks = new Map(), KIND = ['car', 'taxi', 'hatch', 'taxi', 'wagon', 'suv', 'coupe', 'car', 'pickup', 'van', 'truck', 'muscle', 'police'], COL = [0xc8303a, 0xe8e4dc, 0x3060a0, 0x282830, 0x3a7858, 0x8a9098, 0x6a2838, 0xb8a078, 0x58a0a8, 0xd87838];
+export const road = (i, j, d) => { const [x, z] = D[d]; if (z) { const r = z < 0 ? j - 1 : j; return isCity(i, r) && isCity(i - 1, r) } const c = x < 0 ? i - 1 : i; return isCity(c, j) && isCity(c, j - 1) }; // is there a street leaving crossing i,j that way
 const at = (i, j, d, s, o) => { const [x, z] = D[d]; o.x = i * CS + x * s - z * TR.lane; o.z = j * CS + z * s + x * TR.lane; o.yaw = Math.atan2(-x, -z) };
 const ways = (i, j, d) => [0, 0, 1, 3].map(t => (d + t) % 4).filter(q => road(i, j, q)), choose = (i, j, d) => { const l = ways(i, j, d), o = l.filter(q => ways(i + D[q][0], j + D[q][1], q).length), k = o.length ? o : l; return k.length ? k[floor(rnd(k.length))] : (d + 2) % 4 }; // at the end of the last street it turns round
-export const traffic = cars; let n = 0, tryT = 0;
+export const traffic = cars, more = []; // more: other cars with their lights on
+/* someone else takes the wheel */
+export function release(c) { cars.splice(cars.indexOf(c), 1); if (c.lock) free(c); c.v.auto = null; return c.v }
+/* a moving car meets you on foot */
+export function knock(v, sp, k = 1.4, most = 18) { if (P.ride || P.p.y > v.box.y1 - .3 || P.p.y + 1.7 < v.y) return false; const fx = -sin(v.yaw), fz = -cos(v.yaw), a = P.p.x - v.x, b = P.p.z - v.z, f = a * fx + b * fz, l = a * fz - b * fx; if (abs(f) > 2.5 || abs(l) > 1.25) return false; const o = 1.6 * (l < 0 ? -1 : 1) - l; P.p.x += fz * o; P.p.z -= fx * o; P.board = null; P.v.set(fx * sp * .8 + fz * o * 3, 4.5, fz * sp * .8 - fx * o * 3); P.ground = false; P.air = .02; hurt(min(sp * k, most)); feel.kick(-.12, .1); snd.play('crash', .5); return true }
+let n = 0, tryT = 0;
 export function clearTraffic() { cars.length = 0; locks.clear() }
 function drop(c, keep) { cars.splice(cars.indexOf(c), 1); if (c.lock) free(c); c.v.auto = null; if (keep) { left.push(c.v); return } vehicles.delete(c.v.id); const i = dyn.indexOf(c.v.box); if (i >= 0) dyn.splice(i, 1) }
 const left = []; // cars that stopped being traffic: tidied away once they are far behind
@@ -40,7 +45,7 @@ export function updateTraffic(dt) {
     if (c.turn) { const k = c.turn; k.s += c.s >= CS - IN && k.t === undefined ? 0 : c.sp * dt; const t = k.t = clamp(k.s / k.L, 0, 1); curve(k, t, v); if (t >= 1) { c.s = IN + k.s - k.L; c.d = c.next; c.next = -1; c.turn = null; if (c.lock) free(c); at(c.i, c.j, c.d, c.s, v) } } else at(c.i, c.j, c.d, c.s, v);
     v.vx = dt ? (v.x - x0) / dt : 0; v.vz = dt ? (v.z - z0) / dt : 0; v.s = c.sp; setBox(v);
     if (riding && !blocked(P.p.x + v.x - x0, P.p.y + .1, P.p.z + v.z - z0, 1.7)) { P.p.x += v.x - x0; P.p.z += v.z - z0 } // stand on the roof and it takes you along
-    else if (!P.ride && c.sp > 1 && P.p.y < v.box.y1 - .3 && P.p.y + 1.7 > v.y) { const fx = -sin(v.yaw), fz = -cos(v.yaw), a = P.p.x - v.x, b = P.p.z - v.z, f = a * fx + b * fz, l = a * fz - b * fx; if (abs(f) < 2.5 && abs(l) < 1.25) { const o = 1.6 * (l < 0 ? -1 : 1) - l; P.p.x += fz * o; P.p.z -= fx * o; P.board = null; P.v.set(fx * c.sp * .8 + fz * o * 3, 4.5, fz * c.sp * .8 - fx * o * 3); P.ground = false; P.air = .02; hurt(min(c.sp * 1.4, 18)); feel.kick(-.12, .1); snd.play('crash', .5); c.sp = 0 } }
+    else if (c.sp > 1 && knock(v, c.sp)) c.sp = 0;
   }
   beams();
 }
@@ -48,5 +53,5 @@ export function updateTraffic(dt) {
 let bm = null; const o = new THREE.Object3D();
 function beams() {
   if (!bm) { const p = [], c = [], tri = (a, b, d, ca, cb, cd) => { p.push(...a, ...b, ...d); c.push(...ca, ...cb, ...cd) }, W = [.3, .25, .16], Z = [0, 0, 0], lamp = (x, y, z, r, k, s) => { for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2 * s, b = (i + 1) / 8 * PI * 2 * s; tri([x, y, z], [x + cos(a) * r, y + sin(a) * r, z], [x + cos(b) * r, y + sin(b) * r, z], k, Z, Z) } }; for (const s of [-1, 1]) { lamp(s * .64, .7, -2.32, .34, [1.6, 1.4, 1], -1); lamp(s * .66, .78, 2.34, .26, [1.3, .12, .08], 1); for (let i = 0; i < 14; i++) { const e = a => [s * .7 + cos(a) * 1.7, .05, -6.2 + sin(a) * 3.9]; tri([s * .62, .05, -4.6], e(i / 14 * PI * 2), e((i + 1) / 14 * PI * 2), W, Z, Z) } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); bm = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }), 40); bm.frustumCulled = false; scene.add(bm) }
-  const k = clamp(uNight.value - .15, 0, 1); let i = 0; if (k > .02) { const l = cars.map(c => c.v); if (P.ride && !['bike', 'cycle'].includes(P.ride.type)) l.push(P.ride); for (const v of l) if (i < 40) { o.position.set(v.x, v.y, v.z); o.rotation.set(v.pitch, v.yaw, 0, 'YXZ'); o.updateMatrix(); bm.setMatrixAt(i++, o.matrix) } bm.material.color.setScalar(k); bm.instanceMatrix.needsUpdate = true } bm.count = i;
+  const k = clamp(uNight.value - .15, 0, 1); let i = 0; if (k > .02) { const l = [...cars.map(c => c.v), ...more]; if (P.ride && !['bike', 'cycle'].includes(P.ride.type)) l.push(P.ride); for (const v of l) if (i < 40) { o.position.set(v.x, v.y, v.z); o.rotation.set(v.pitch, v.yaw, 0, 'YXZ'); o.updateMatrix(); bm.setMatrixAt(i++, o.matrix) } bm.material.color.setScalar(k); bm.instanceMatrix.needsUpdate = true } bm.count = i;
 }

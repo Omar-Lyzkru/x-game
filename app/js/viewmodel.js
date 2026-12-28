@@ -5,7 +5,7 @@ import { opt, G } from './state.js'; import { P, MV, feel } from './player.js'; 
 import { part, puff, sparks, dust, decal, pop, drop, tracer, toWorld } from './fx.js';
 import { ITEMS, mats } from './items.js'; import { smoke, exhale } from './health.js'; import { loadHand, makeHand, GRIPS } from './hands.js'; import { inv, held, take, get, set, changed } from './inventory.js'; import { seat, cockpit, lean, seatCamera } from './vehicles.js'; import { M, motion, track, spring } from './motion.js'; import { skateView, flipKey } from './skate.js';
 const K = G.K, root = new THREE.Group(), RG = new THREE.Group(), WP = new THREE.Group(); vmScene.add(root); root.add(RG); RG.add(WP);
-export let RH, LH; export const events = { noise: null }; // noise(p): something loud happened
+export let RH, LH; export const events = { noise: null, veh: null }; // noise(p): something loud happened
 
 /* Animation tracks are [time,value,...]. x y z a b c move and turn the hand, X Y Z A B C the item in it, p q its moving parts, h is the hand shape. */
 const DEF = {
@@ -98,7 +98,7 @@ export function attack(fresh) {
   if (!D.mag) return; const a = ammo[curId] ?? D.mag; if (a <= 0) { reload(); return }
   ammo[curId] = a - 1; cd = D.rate; play(D.fire, 'fire'); RH.twitch = 1; snd.play(D.sound); starT = .045; star.rotation.z = rnd(T); flash.position.copy(cam.position).addScaledVector(fwd, 1.2); flash.intensity = 60; vFlash.intensity = 3; events.noise?.(cam.position, fwd);
   const mz = toWorld(obj, obj.muzzle.clone(), 1.1), n = D.pellets || 1, sp = D.spread * (G.zoomOn ? .4 : 1); if (hooks.hit(fwd, D.len)) hitMark();
-  for (let i = 0; i < n; i++) { const d = fwd.clone().add(q0.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(sp)).normalize(), h = ray(cam.position, d, D.len), e = h ? h.p : cam.position.clone().addScaledVector(d, D.len); if (!D.pellets || i < 5) tracer(mz, e); if (h) { if (h.ball) { if (!h.kind.dead) pop(h.kind); hitMark() } else { const s = D.pellets ? .09 : D === DEF.revolver ? .15 : .08; if (!h.kind.veh) decal(h.p, h.n, s, s); sparks(h.p, h.n, D.pellets ? 2 : 5); dust(h.p, h.n, D.pellets ? 1 : 3) } } }
+  for (let i = 0; i < n; i++) { const d = fwd.clone().add(q0.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(sp)).normalize(), h = ray(cam.position, d, D.len), e = h ? h.p : cam.position.clone().addScaledVector(d, D.len); if (!D.pellets || i < 5) tracer(mz, e); if (h) { if (h.ball) { if (!h.kind.dead) pop(h.kind); hitMark() } else { const s = D.pellets ? .09 : D === DEF.revolver ? .15 : .08; if (!h.kind.veh) decal(h.p, h.n, s, s); else events.veh?.(h.kind.veh, D.pellets ? 7 : D === DEF.revolver ? 34 : D.auto ? 8 : 15); sparks(h.p, h.n, D.pellets ? 2 : 5); dust(h.p, h.n, D.pellets ? 1 : 3) } } }
   for (let i = 0; i < (D.auto ? 2 : 7); i++)part(...mz, fwd.x * rnd(1, 4) + P.v.x * .7, fwd.y * rnd(1, 4) + rnd(.6) + P.v.y * .5, fwd.z * rnd(1, 4) + P.v.z * .7, 0xd0ccc8, rnd(.06, .14), rnd(.3, .8), { al: .4, grow: .6, drag: 4 });
   feel.kick(D.kick, rnd(-.4, .4) * D.kick); if (D.push && !P.ride) { if (!P.ground) { if (fwd.y < -.3 && P.v.y < 0) P.v.y *= .2; P.v.addScaledVector(fwd, -D.push) } else if (fwd.y < -.6) { P.v.y = D.push * .9; P.ground = false; P.coyote = 0; P.air = .01 } }
   if (D.auto || D.shells) shell(); if (D.push) later(.26, () => shell()); if (a === 1 && !D.push) later(.3, () => { if (ammo[curId] === 0) reload() });
