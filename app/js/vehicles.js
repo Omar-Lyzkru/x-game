@@ -1,5 +1,5 @@
 // Cars, vans and motorbikes: models, parked instances, driving, and the view from the seat.
-import { hurt } from './health.js'; import { THREE, V, scene, vmScene, cam, onChunk, dyn, terrain, gatherBoxes, chunks, key } from './world.js';
+import { lit } from './lamps.js'; import { hurt } from './health.js'; import { THREE, V, scene, vmScene, cam, onChunk, dyn, terrain, gatherBoxes, chunks, key } from './world.js';
 import { T, PI, sin, cos, abs, min, max, floor, hypot, sign, clamp, damp, exp, rnd, topOf, CS } from './util.js';
 import { G } from './state.js'; import { P, feel, padFx, near as footNear, gather, blocked } from './player.js'; import { snd } from './audio.js'; import { part, sparks, puff } from './fx.js';
 const Q = new THREE.Matrix4(), col = new THREE.Color();
@@ -28,7 +28,7 @@ const BIKE = {
 };
 const SPEC = { car: { max: 37, acc: 13, half: 1.35, rad: .92, eye: V(-.36, 1.2, .1), grip: 7, turn: 2.0, box: [.95, 1.45, 2.2] }, van: { max: 29, acc: 9, half: 1.42, rad: .98, eye: V(-.42, 1.62, -.62), grip: 7, turn: 1.7, box: [1, 1.98, 2.28] }, bike: { max: 47, acc: 18, half: .76, rad: .36, eye: V(0, 1.52, .16), grip: 8, turn: 2.7, box: [.42, 1.0, 1.05] } };
 export const vehicles = new Map(); const moved = new Set(), N = 70, inst = {};
-export function initVehicles() { for (const [k, m] of [['car', CAR], ['van', VAN], ['bike', BIKE]]) inst[k] = [m.p(), m.t()].map((g, i) => { const e = new THREE.InstancedMesh(g, new THREE.MeshPhongMaterial({ vertexColors: true, shininess: i ? 30 : 70, specular: 0x555555 }), N); e.frustumCulled = false; e.count = 0; e.castShadow = e.receiveShadow = true; scene.add(e); return e }) }
+export function initVehicles() { for (const [k, m] of [['car', CAR], ['van', VAN], ['bike', BIKE]]) inst[k] = [m.p(), m.t()].map((g, i) => { const e = new THREE.InstancedMesh(g, lit(new THREE.MeshPhongMaterial({ vertexColors: true, shininess: i ? 30 : 70, specular: 0x555555 })), N); e.frustumCulled = false; e.count = 0; e.castShadow = e.receiveShadow = true; scene.add(e); return e }) }
 export const clearVehicles = () => { vehicles.clear(); moved.clear(); P.ride = null };
 function setBox(v) { const [w, h, l] = SPEC[v.type].box, c = abs(cos(v.yaw)), s = abs(sin(v.yaw)), a = w * c + l * s * (s > .9 ? 1 : .72), b = l * c * (c > .9 ? 1 : .72) + w * s, o = v.box ||= { veh: v, w: null }; o.x0 = v.x - a; o.x1 = v.x + a; o.z0 = v.z - b; o.z1 = v.z + b; o.y0 = v.y; o.y1 = v.y + h * (v.type === 'car' ? .7 : 1) }
 onChunk(k => { for (const c of k.cars) { if (moved.has(c.id) || vehicles.has(c.id)) continue; const v = { ...c, k, pitch: 0, roll: 0, vx: 0, vy: 0, vz: 0, ground: true, rest: true }; setBox(v); vehicles.set(v.id, v); dyn.push(v.box) } }, k => { for (const v of [...vehicles.values()]) if (v.k === k && !moved.has(v.id)) { vehicles.delete(v.id); const i = dyn.indexOf(v.box); if (i >= 0) dyn.splice(i, 1) } });

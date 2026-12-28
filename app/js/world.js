@@ -1,7 +1,7 @@
 // Renderer, pixel textures, sky and day cycle, and streaming of the endless world.
 import * as THREE from '../lib/three.module.min.js';
-import { T, PI, sin, cos, abs, min, max, floor, ceil, sqrt, hypot, sign, clamp, mix, rng, hash, setSeed, strSeed, hAt, topOf, cityField, peakField, CS, CN, CC, L } from './util.js';
-import { opt, G } from './state.js';
+import { T, PI, sin, cos, abs, min, max, floor, ceil, sqrt, hypot, sign, clamp, mix, smooth, rng, hash, setSeed, strSeed, hAt, topOf, cityField, peakField, CS, CN, CC, L } from './util.js';
+import { opt, G } from './state.js'; import * as lamps from './lamps.js';
 export { THREE };
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -18,17 +18,17 @@ const vHemi = new THREE.HemisphereLight(), vSun = new THREE.DirectionalLight(); 
 export const uNight = { value: 0 };
 const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
 export const post = new THREE.ShaderMaterial({
-  uniforms: { t: { value: rt.texture }, res: { value: new THREE.Vector2() }, rush: { value: 0 }, time: { value: 0 }, tint: { value: 0 } }, depthTest: false,
+  uniforms: { t: { value: rt.texture }, res: { value: new THREE.Vector2() }, rush: { value: 0 }, time: { value: 0 }, tint: { value: 0 }, glow: lamps.uLamp }, depthTest: false,
   vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
-  fragmentShader: `varying vec2 u;uniform sampler2D t;uniform vec2 res;uniform float rush,time,tint;
+  fragmentShader: `varying vec2 u;uniform sampler2D t;uniform vec2 res;uniform float rush,time,tint,glow;
 float b2(vec2 a){a=floor(a);return fract(a.x/2.+a.y*a.y*.75);}float b4(vec2 a){return b2(.5*a)*.25+b2(a);}
 void main(){vec2 d=u-.5;vec3 c=texture2D(t,u).rgb;float g=max(max(c.r,c.g),c.b);
-vec2 px=1./res;vec3 hl=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(i<2?2.5:-2.5,(i&1)==0?2.5:-2.5)*px;hl+=max(texture2D(t,u+o).rgb-.85,0.);}c+=hl*.16;
+vec2 px=1./res;vec3 hl=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(i<2?2.5:-2.5,(i&1)==0?2.5:-2.5)*px;hl+=max(texture2D(t,u+o).rgb-.85,0.);}for(int i=0;i<4;i++){vec2 o=vec2(i<2?0.:i==2?6.:-6.,i==0?6.:i==1?-6.:0.)*px;hl+=max(texture2D(t,u+o).rgb-.8,0.)*.7*glow;}c+=hl*.16;
 float ang=floor(atan(d.y,d.x)*26.);float n=fract(sin(ang*91.7+floor(time*14.)*7.3)*4375.5);c+=rush*smoothstep(.36,.75,length(d))*step(.86,n)*.35;
 c=pow(clamp(c,0.,1.),vec3(1./2.2));c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.1);c=mix(c,c*vec3(1.05,1.,.93),.6);c*=1.-dot(d,d)*.42;c+=tint*vec3(.25,.02,.02);
 c=floor(c*31.+b4(u*res)*.9)/31.;gl_FragColor=vec4(c,1.);}` });
 const postScene = new THREE.Scene(), postCam = new THREE.Camera(), pq = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post); pq.frustumCulled = false; postScene.add(pq);
-export function resize() { const w = innerWidth || 1, h = innerHeight || 1, rh = min(opt.res, h), rw = max(2, Math.round(rh * w / h)); renderer.setPixelRatio(min(devicePixelRatio, 2)); renderer.setSize(w, h, false); rt.setSize(rw, rh); post.uniforms.res.value.set(rw, rh); cam.aspect = vmCam.aspect = w / h; vmCam.updateProjectionMatrix() }
+export function resize() { const w = innerWidth || 1, h = innerHeight || 1, rh = min(opt.res, h), rw = max(2, Math.round(rh * w / h)); renderer.setPixelRatio(min(devicePixelRatio, 2)); renderer.setSize(w, h, false); rt.setSize(rw, rh); post.uniforms.res.value.set(rw, rh); lamps.halos.material.uniforms.h.value = rh; cam.aspect = vmCam.aspect = w / h; vmCam.updateProjectionMatrix() }
 addEventListener('resize', resize);
 
 /* ---------- pixel textures: 64px tiles in one array texture ---------- */
@@ -63,15 +63,15 @@ export function makeTextures() {
   const t = new THREE.DataArrayTexture(d, S, S, N); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; uTex.value = t;
 }
 const uTex = { value: null };
-const worldMaterial = side => { const m = new THREE.MeshLambertMaterial({ vertexColors: true, side, shadowSide: THREE.DoubleSide });
-  m.onBeforeCompile = s => { Object.assign(s.uniforms, { uTex, uNight });
-    s.vertexShader = 'attribute vec2 tuv;attribute vec4 lay;varying vec2 vT;varying vec3 vL;\n' + s.vertexShader.replace('#include <color_vertex>', 'vColor=vec4(color.rgb*color.rgb,1.);').replace('#include <project_vertex>', '#include <project_vertex>\nvT=tuv;vL=vec3(lay.x,lay.yz/255.);');
-    s.fragmentShader = 'uniform sampler2DArray uTex;uniform float uNight;varying vec2 vT;varying vec3 vL;\n' + s.fragmentShader
+const worldMaterial = (side, set) => { const m = new THREE.MeshLambertMaterial({ vertexColors: true, side, shadowSide: THREE.DoubleSide });
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, { uTex, uNight }, lamps.lampUniforms(set));
+    s.vertexShader = lamps.chunkVertex.head + 'attribute vec2 tuv;attribute vec4 lay;varying vec2 vT;varying vec3 vL;\n' + s.vertexShader.replace('#include <color_vertex>', 'vColor=vec4(color.rgb*color.rgb,1.);').replace('#include <project_vertex>', '#include <project_vertex>\nvT=tuv;vL=vec3(lay.x,lay.yz/255.);' + lamps.chunkVertex.body);
+    s.fragmentShader = lamps.chunkFragment.head + 'uniform sampler2DArray uTex;uniform float uNight;varying vec2 vT;varying vec3 vL;\n' + s.fragmentShader
       .replace('#include <map_fragment>', `float ly=floor(vL.x+.5);vec3 tnt=vColor.rgb;if(vL.y+vL.z>.0){float r=fract(sin(dot(floor(vT*16.),vec2(12.98,78.23)))*43758.5)-.5;if(vL.z+r*.5>.5){ly=10.;tnt=vec3(.86,.9,.97);}else if(vL.y+r*.45>.5){ly=2.;tnt=vec3(.32,.28,.26);}}
 vec4 tx=texture(uTex,vec3(vT,ly));if(tx.a<.25)discard;diffuseColor.rgb*=tx.rgb*tnt;`).replace('#include <color_fragment>', '')
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif(ly>13.5&&ly<14.5)normal=normalize(vNormal);')
-      .replace('#include <emissivemap_fragment>', `float em=1.-smoothstep(.55,.95,tx.a);if(ly>14.5&&ly<16.5)totalEmissiveRadiance+=vColor.rgb*tx.rgb*.95;else if(ly>4.5&&ly<12.5){vec2 k=floor(vT*vec2(ly>10.?4.:2.,1.));float r=fract(sin(dot(k,vec2(12.98,78.23)))*43758.5);totalEmissiveRadiance+=em*uNight*step(.52,r)*mix(vec3(1.,.55,.2),vec3(.7,.85,1.),step(.86,r));}`) }; return m };
-const worldMat = worldMaterial(THREE.FrontSide), tuftMat = worldMaterial(THREE.DoubleSide);
+      .replace('#include <emissivemap_fragment>', `float em=1.-smoothstep(.55,.95,tx.a);if(ly>14.5&&ly<16.5)totalEmissiveRadiance+=vColor.rgb*tx.rgb*.95;else if(ly>4.5&&ly<12.5){vec2 k=floor(vT*vec2(ly>10.?4.:2.,1.));float r=fract(sin(dot(k,vec2(12.98,78.23)))*43758.5);totalEmissiveRadiance+=em*uNight*step(ly>10.?.66:.52,r)*(ly>10.?.5:1.)*(r>.9?vec3(.5,.66,.85):r>.86?vec3(.16,.78,.72):r>.83?vec3(.95,.26,.5):vec3(1.,.5,.17));}\n${lamps.chunkFragment.body}`) }; return m };
+scene.add(lamps.halos);
 
 /* ---------- sky and day cycle ---------- */
 export const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 24, 16), new THREE.ShaderMaterial({
@@ -85,17 +85,19 @@ sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
 const DAY = [ // t is the point in the cycle, 0 to 1
   { t: 0, top: 0x2f7ed0, hor: 0xe4dcd4, sun: 0xffe6bc, si: 2.7, amb: 1.45, sky: 0xc4dcff, gr: 0x8a8578, dir: [.75, .42, .3], n: .15 },
   { t: .2, top: 0x3f8fd8, hor: 0xc3e2ef, sun: 0xfff2d8, si: 3, amb: 1.6, sky: 0xcfe4ff, gr: 0x9a8f80, dir: [.45, .85, .3], n: 0 },
-  { t: .45, top: 0x4a86c8, hor: 0xe8d8b8, sun: 0xffe4b0, si: 2.9, amb: 1.5, sky: 0xd8dcf0, gr: 0x8a7c68, dir: [-.5, .6, .35], n: .1 },
-  { t: .58, top: 0x4b5fa8, hor: 0xffa071, sun: 0xffb27a, si: 2.6, amb: 1.4, sky: 0xbfaed0, gr: 0x6b5a5c, dir: [-.75, .34, .35], n: .7 },
-  { t: .7, top: 0x141a40, hor: 0x5a3f68, sun: 0xa0a8f0, si: .9, amb: 1.1, sky: 0x7478b0, gr: 0x443850, dir: [-.5, .5, .4], n: 1.15 },
-  { t: .88, top: 0x0b1030, hor: 0x33305c, sun: 0x9fb4ff, si: 1.15, amb: 1.1, sky: 0x6b7cc0, gr: 0x38344c, dir: [.4, .7, .3], n: 1.25 }];
+  { t: .4, top: 0x4a86c8, hor: 0xe8d8b8, sun: 0xffe4b0, si: 2.9, amb: 1.5, sky: 0xd8dcf0, gr: 0x8a7c68, dir: [-.5, .6, .35], n: .1 },
+  { t: .5, top: 0x4b5fa8, hor: 0xffa071, sun: 0xffb27a, si: 2.6, amb: 1.4, sky: 0xbfaed0, gr: 0x6b5a5c, dir: [-.75, .34, .35], n: .7 },
+  { t: .6, top: 0x10183e, hor: 0x5c3a66, sun: 0xa0a8f0, si: .85, amb: 1.05, sky: 0x7078b4, gr: 0x443450, dir: [-.5, .5, .4], n: 1.15 },
+  { t: .88, top: 0x08112e, hor: 0x283760, sun: 0x94b4ff, si: 1.05, amb: 1.05, sky: 0x6484c4, gr: 0x38304c, dir: [.4, .7, .3], n: 1.25 }];
 const cA = new THREE.Color(), cB = new THREE.Color(), lc = (o, a, b, k) => o.copy(cA.set(a).lerp(cB.set(b), k));
 export const DAYLEN = 900; export let clock = .02; export const setClock = t => { clock = ((t % 1) + 1) % 1 };
 export function daylight() {
   const n = DAY.length; let i = n - 1; for (let j = 0; j < n; j++)if (clock >= DAY[j].t) i = j; const A = DAY[i], B = DAY[(i + 1) % n], span = ((B.t - A.t) + 1) % 1, k = clamp((clock - A.t) / span, 0, 1), u = sky.material.uniforms, m = q => mix(A[q], B[q], k);
   lc(u.a.value, A.top, B.top, k); lc(u.b.value, A.hor, B.hor, k); lc(u.s.value, A.sun, B.sun, k); lc(scene.fog.color, A.hor, B.hor, k); lc(sun.color, A.sun, B.sun, k); lc(hemi.color, A.sky, B.sky, k); lc(hemi.groundColor, A.gr, B.gr, k);
-  sun.intensity = m('si'); hemi.intensity = m('amb'); uNight.value = m('n'); u.d.value.set(mix(A.dir[0], B.dir[0], k), mix(A.dir[1], B.dir[1], k), mix(A.dir[2], B.dir[2], k)).normalize();
-  vHemi.color.copy(hemi.color); vHemi.groundColor.copy(hemi.groundColor); vHemi.intensity = max(1.4, hemi.intensity); vSun.color.copy(sun.color); vSun.intensity = max(1.7, sun.intensity * .95); scene.fog.near = opt.view * .3; scene.fog.far = opt.view * .96;
+  const N = m('n'); lamps.night(N); const town = smooth(.4, .62, max(cityField(cam.position.x, cam.position.z))) * lamps.uLamp.value; u.b.value.lerp(cA.set(0x7a3a5e), town * .42); scene.fog.color.copy(u.b.value); lamps.uHaze.value.copy(u.b.value);
+  sun.intensity = m('si'); hemi.intensity = m('amb'); uNight.value = N; u.d.value.set(mix(A.dir[0], B.dir[0], k), mix(A.dir[1], B.dir[1], k), mix(A.dir[2], B.dir[2], k)).normalize();
+  vHemi.color.copy(hemi.color); vHemi.groundColor.copy(hemi.groundColor); vHemi.intensity = max(1.4, hemi.intensity); vSun.color.copy(sun.color); vSun.intensity = max(1.7, sun.intensity * .95); const h = lamps.atPlayer(cam.position, chunks, G.time, key), hs = min(1, max(...h)); if (hs > .02) { cA.setRGB(h[0], h[1], h[2]).multiplyScalar(1 / max(...h)); vHemi.color.lerp(cA, hs * .45); vSun.color.lerp(cA, hs * .3); vHemi.intensity += hs * .8 } // hands pick up nearby lamps but never get darker
+  scene.fog.near = opt.view * .3; scene.fog.far = opt.view * .96;
 }
 
 /* ---------- streaming ---------- */
@@ -105,12 +107,12 @@ const hooks = { add: [], drop: [] }; export const onChunk = (a, d) => { hooks.ad
 const workers = Array.from({ length: clamp((navigator.hardwareConcurrency || 4) - 2, 1, 3) }, () => { const w = new Worker(new URL('./gen.js', import.meta.url), { type: 'module' }); w.busy = 0; w.onmessage = e => { w.busy--; receive(e.data) }; w.onerror = e => console.error('world worker', e.message); return w });
 const attr = (a, n, norm) => new THREE.BufferAttribute(a, n, norm);
 function mesh(d, mat, k) { const g = new THREE.BufferGeometry(); g.setAttribute('position', attr(d.p, 3)); g.setAttribute('normal', attr(d.n, 4, true)); g.setAttribute('color', attr(d.c, 4, true)); g.setAttribute('tuv', attr(d.u, 2)); g.setAttribute('lay', attr(d.l, 4)); g.computeBoundingSphere(); for (const a of Object.values(g.attributes)) a.onUpload(function () { this.array = null }); const m = new THREE.Mesh(g, mat); m.position.set(k.cx * CS, 0, k.cz * CS); m.updateMatrix(); m.updateMatrixWorld(true); m.matrixAutoUpdate = false; m.matrixWorldAutoUpdate = false; m.receiveShadow = true; scene.add(m); return m }
-const arrivals = [];
+const arrivals = []; let haloAt = '';
 function receive(k) { const id = key(k.cx, k.cz); if (k.world !== worldId) return; arrivals.push(k) }
-function install(k) { const id = key(k.cx, k.cz); pending.delete(id); if (chunks.has(id)) return; k.mesh = k.main && mesh(k.main, worldMat, k); k.det = k.detail && mesh(k.detail, tuftMat, k); k.main = k.detail = null; chunks.set(id, k); for (const f of hooks.add) f(k) }
-function remove(k) { for (const m of [k.mesh, k.det]) if (m) { scene.remove(m); m.geometry.dispose() } for (const f of hooks.drop) f(k); chunks.delete(key(k.cx, k.cz)) }
+function install(k) { const id = key(k.cx, k.cz); pending.delete(id); if (chunks.has(id)) return; k.lp = lamps.lampSet(); k.mesh = k.main && mesh(k.main, worldMaterial(THREE.FrontSide, k.lp), k); k.det = k.detail && mesh(k.detail, worldMaterial(THREE.DoubleSide, k.lp), k); k.main = k.detail = null; chunks.set(id, k); const at = (x, z) => chunks.get(key(x, z)); for (let j = -1; j <= 1; j++)for (let i = -1; i <= 1; i++) { const q = at(k.cx + i, k.cz + j); if (q) lamps.gather(q, at) } haloAt = ''; for (const f of hooks.add) f(k) }
+function remove(k) { for (const m of [k.mesh, k.det]) if (m) { scene.remove(m); m.geometry.dispose(); m.material.dispose() } for (const f of hooks.drop) f(k); chunks.delete(key(k.cx, k.cz)) }
 export function stream(px, pz) {
-  const cx = floor(px / CS), cz = floor(pz / CS), c = key(cx, cz), r = ceil(opt.view / CS), all = !G.loaded;
+  const cx = floor(px / CS), cz = floor(pz / CS), c = key(cx, cz), r = ceil(opt.view / CS), all = !G.loaded; if (haloAt !== c) { haloAt = c; lamps.placeHalos(chunks, cx, cz) }
   for (let i = 0; arrivals.length && (all || i < 2); i++) install(arrivals.shift());
   if (c + r !== lastC) { lastC = c + r; order = []; for (let j = -r; j <= r; j++)for (let i = -r; i <= r; i++) { const d = i * i + j * j; if (d <= (r + .3) ** 2 && !chunks.has(key(cx + i, cz + j))) order.push([cx + i, cz + j, d]) } order.sort((a, b) => b[2] - a[2]); for (const k of [...chunks.values()]) if (hypot(k.cx - cx, k.cz - cz) > r + 1.6) remove(k) }
   for (const w of workers) while (w.busy < 2 && order.length) { const [x, z] = order.pop(), id = key(x, z); if (chunks.has(id) || pending.has(id)) continue; pending.add(id); w.busy++; w.postMessage({ cx: x, cz: z, world: worldId }) }
