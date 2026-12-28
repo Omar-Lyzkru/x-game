@@ -18,12 +18,13 @@ const vHemi = new THREE.HemisphereLight(), vSun = new THREE.DirectionalLight(); 
 export const uNight = { value: 0 };
 const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
 export const post = new THREE.ShaderMaterial({
-  uniforms: { t: { value: rt.texture }, res: { value: new THREE.Vector2() }, rush: { value: 0 }, time: { value: 0 }, tint: { value: 0 }, glow: lamps.uLamp }, depthTest: false,
+  uniforms: { t: { value: rt.texture }, res: { value: new THREE.Vector2() }, rush: { value: 0 }, time: { value: 0 }, tint: { value: 0 }, pane: { value: new THREE.Vector4() }, glow: lamps.uLamp }, depthTest: false,
   vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
-  fragmentShader: `varying vec2 u;uniform sampler2D t;uniform vec2 res;uniform float rush,time,tint,glow;
+  fragmentShader: `varying vec2 u;uniform sampler2D t;uniform vec2 res;uniform vec4 pane;uniform float rush,time,tint,glow;
 float b2(vec2 a){a=floor(a);return fract(a.x/2.+a.y*a.y*.75);}float b4(vec2 a){return b2(.5*a)*.25+b2(a);}
-void main(){vec2 d=u-.5;vec3 c=texture2D(t,u).rgb;float g=max(max(c.r,c.g),c.b);
-vec2 px=1./res;vec3 hl=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(i<2?2.5:-2.5,(i&1)==0?2.5:-2.5)*px;hl+=max(texture2D(t,u+o).rgb-.85,0.);}for(int i=0;i<4;i++){vec2 o=vec2(i<2?0.:i==2?6.:-6.,i==0?6.:i==1?-6.:0.)*px;hl+=max(texture2D(t,u+o).rgb-.8,0.)*.7*glow;}c+=hl*.16;
+void main(){vec2 d=u-.5;vec3 c=texture2D(t,u).rgb;vec2 px=1./res;
+if(u.x>pane.x&&u.x<pane.z&&u.y>pane.y&&u.y<pane.w){vec2 q=(floor(u*res*.5)*2.+1.)*px;c*=0.;for(int i=0;i<9;i++)c+=min(texture2D(t,q+vec2(i%3-1,i/3-1)*3.*px).rgb,1.)*(i==4?.2:.1);}
+vec3 hl=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(i<2?2.5:-2.5,(i&1)==0?2.5:-2.5)*px;hl+=max(texture2D(t,u+o).rgb-.85,0.);}for(int i=0;i<4;i++){vec2 o=vec2(i<2?0.:i==2?6.:-6.,i==0?6.:i==1?-6.:0.)*px;hl+=max(texture2D(t,u+o).rgb-.8,0.)*.7*glow;}c+=hl*.16;
 float ang=floor(atan(d.y,d.x)*26.);float n=fract(sin(ang*91.7+floor(time*14.)*7.3)*4375.5);c+=rush*smoothstep(.36,.75,length(d))*step(.86,n)*.35;
 c=pow(clamp(c,0.,1.),vec3(1./2.2));c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.1);c=mix(c,c*vec3(1.05,1.,.93),.6);c*=1.-dot(d,d)*.42;c+=tint*vec3(.25,.02,.02);
 c=floor(c*31.+b4(u*res)*.9)/31.;gl_FragColor=vec4(c,1.);}` });

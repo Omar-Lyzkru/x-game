@@ -48,7 +48,7 @@ export function updatePlaces(dt) {
     }
   }
   for (let i = drops.length - 1; i >= 0; i--) { const d = drops[i]; d.t += dt; d.wait -= dt; d.v.y -= 20 * dt; const o = d.m.position; o.addScaledVector(d.v, dt); let g = terrain(o.x, o.z) + .35; const h = P.p.y; if (abs(h - o.y) < 2 && P.ground) g = max(g, h + .3 > o.y + .6 ? g : min(h + .35, max(g, h + .35))); if (o.y < g) { o.y = g; d.v.multiplyScalar(.4); d.v.y = 0 } d.m.rotation.y += dt * 1.6; d.m.children[0].position.y = sin(d.t * 2.5) * .06; if (d.wait < 0 && hypot(o.x - P.p.x, o.y - P.p.y - .6, o.z - P.p.z) < 1.8) { const left = give(d.st.id, d.st.n); if (left < d.st.n) { snd.play('pickup'); if (inv.bagged) ui.toast(`Hotbar full. ${ITEMS[d.st.id].name} went to your bag (E)`) } if (left === d.st.n && !d.full) { d.full = true; ui.toast('Your inventory is full') } if (left <= 0) { scene.remove(d.m); drops.splice(i, 1) } else d.st.n = left } }
-  if (!P.ride && !act) { const v = nearVehicle(); if (v) act = { t: v.type === 'bike' ? 'Ride' : 'Drive', f: () => mount(v) } }
+  if (!P.ride && !act) { const v = nearVehicle(); if (v) act = { t: v.type === 'bike' || v.type === 'cycle' ? 'Ride' : 'Drive', f: () => mount(v) } }
   if (act?.hold && G.K.KeyG && !G.invOpen) { holdT += dt; act.tick(holdT / act.hold); if (holdT >= act.hold) { holdT = 0; act.f() } } else holdT = max(0, holdT - dt * 2);
   G.prompt = P.ride ? null : act && { t: act.t, p: act.hold ? holdT / act.hold : 0 };
 }

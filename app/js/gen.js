@@ -53,7 +53,7 @@ const STOCK = {
 const PRODUCT = [0xd83848, 0xf0c040, 0x40a0d8, 0x58b860, 0xe8e4d8, 0xd070b0, 0xe88038];
 
 function chunk(cx, cz) {
-  const X = cx * CS, Z = cz * CS, g = new Geo(X, Z), dt = new Geo(X, Z), R = rng(floor(hash(cx, cz, 99) * 4294967296)), k = { cx, cz, box: [], pads: [], balls: [], cars: [], shops: [], lamps: [], halos: [], vents: [], h: null, city: isCity(cx, cz) };
+  const X = cx * CS, Z = cz * CS, g = new Geo(X, Z), dt = new Geo(X, Z), R = rng(floor(hash(cx, cz, 99) * 4294967296)), k = { cx, cz, box: [], pads: [], balls: [], cars: [], shops: [], lamps: [], halos: [], vents: [], decks: [], h: null, city: isCity(cx, cz) };
   const solid = (x0, y0, z0, x1, y1, z1, w) => { k.box.push({ x0, y0, z0, x1, y1, z1, w: w || null }) };
   const box = (x0, y0, z0, x1, y1, z1, c, l, o) => { g.box(x0, y0, z0, x1, y1, z1, c, l, o); solid(x0, y0, z0, x1, y1, z1) };
   const ramp = (x0, y0, z0, x1, y1, z1, ax, dir, c, l) => { g.wedge(x0, y0, z0, x1, y1, z1, ax, dir, c, l); solid(x0, y0, z0, x1, y1, z1, { ax, dir }) };
@@ -91,6 +91,7 @@ function chunk(cx, cz) {
     } else {
       const cu = D * .72; S(cu, y, W * .26, cu + .7, y + 1.05, W * .74, sg, L.plank, { top: 0xd8d0c0, topL: L.concrete }); s.clerk = { ...P2(cu + 1.5, c), yaw: dir }; s.cash.push({ ...P2(cu + .35, c + W * .16), y: y + 1.05, n: 40 + floor(R() * 7) * 10, till: 1 }); G(cu + .12, y + 1.05, c + W * .16 - .25, cu + .58, y + 1.08, c + W * .16 + .25, 0x2a2a30, 0);
       const st = [...STOCK[type]]; for (const [u, v] of [[.22, .2], [.22, .8], [.42, .14], [.42, .36], [.42, .64], [.42, .86]]) { const i = floor(R() * st.length), it = st.length > 6 ? st.splice(i, 1)[0] : st[s.stands.length % st.length], p = P2(D * u, W * v); g.prism(p.x, p.z, .38, .3, y, y + .85, 12, 0x3a3a42, L.metal, { cap: sg, capL: L.concrete }); solid(p.x - .28, y, p.z - .28, p.x + .28, y + .85, p.z + .28); s.stands.push({ ...p, y: y + .85, item: it }) }
+      if (type === 'arms' && hash(cx, cz, 181) < .75) s.stands[2 + floor(hash(cx, cz, 182) * 4)].item = hash(cx, cz, 183) < .7 ? 'pistol' : 'pistol_gold';
       for (const v0 of [.4, W - 1]) for (let t = 0; t < 3; t++) { const yy = y + .3 + t * .8; G(D * .3, yy, v0, D * .68, yy + .06, v0 + .6, 0x54463c, L.plank); for (let u = D * .3 + .1; u < D * .68 - .3; u += .42) if (R() < .85) D_(u, yy + .06, v0 + .1, u + .22 + R() * .14, yy + .2 + R() * .35, v0 + .5, pick(R, PRODUCT), 0) }
       solid(...(() => { const a = at(D * .3, .4), b = at(D * .68, 1); return [min(a[0], b[0]), y, min(a[1], b[1]), max(a[0], b[0]), y + 2.2, max(a[1], b[1])] })()); solid(...(() => { const a = at(D * .3, W - 1), b = at(D * .68, W - .4); return [min(a[0], b[0]), y, min(a[1], b[1]), max(a[0], b[0]), y + 2.2, max(a[1], b[1])] })());
     }
@@ -121,6 +122,32 @@ function chunk(cx, cz) {
     }
     for (const [x, z] of [[1.6, 24], [40, 1.6]]) { dt.prism(X + x, Z + z, .5, .5, .02, .035, 14, 0x34363e, L.metal); if (Q() < .55) k.vents.push([X + x, .1, Z + z, 1]) }
   };
+
+  /* bicycles, skateboards and more kinds of parked car. Decided by place (hash), never by R, so a seed keeps its layout and every older car keeps its id */
+  const DECK = [0xe84a5a, 0x38a8c8, 0xf0b838, 0x7a58b8, 0x4aa868, 0xe8e0d0, 0xf08038], WH = [0xf0ece0, 0xf0c040, 0x50c8d0, 0xe86a80];
+  const board = (x, y, z, yaw, how, h) => { // how: 0 on its wheels, 1 upside down, 2 leaning on whatever is behind it
+    const S = 1.12, cy = cos(yaw), sy = sin(yaw), e = how === 2 ? 1.92 : how === 1 ? PI : 0, ce = cos(e), se = sin(e), y0 = how === 2 ? .45 : how === 1 ? .155 : 0, col = DECK[floor(h * 97) % 7], wc = WH[floor(h * 53) % 4], M = (a, b, c) => { a *= S; b *= S; c *= S; const v = b * ce - c * se, w = b * se + c * ce; return [x + a * cy + w * sy, y + y0 + v, z - a * sy + w * cy] }; k.decks.push([x, y, z, how]);
+    const bx = (a0, b0, c0, a1, b1, c1, q, l = 0) => { const f = (A, B, C, D) => dt.quad(M(...A), M(...B), M(...C), M(...D), .2, .2, q, l); f([a0, b0, c1], [a1, b0, c1], [a1, b1, c1], [a0, b1, c1]); f([a1, b0, c0], [a0, b0, c0], [a0, b1, c0], [a1, b1, c0]); f([a1, b0, c1], [a1, b0, c0], [a1, b1, c0], [a1, b1, c1]); f([a0, b0, c0], [a0, b0, c1], [a0, b1, c1], [a0, b1, c0]); f([a0, b1, c1], [a1, b1, c1], [a1, b1, c0], [a0, b1, c0]); f([a0, b0, c0], [a1, b0, c0], [a1, b0, c1], [a0, b0, c1]) };
+    const s = [[-.41, .05, .148], [-.375, .085, .13], [-.27, .1, .098], [-.09, .1, .096], [.09, .1, .096], [.27, .1, .098], [.375, .085, .13], [.41, .05, .148]]; for (let i = 0; i < 7; i++) { const [a, w, p] = s[i], [b, v, q] = s[i + 1], t = .014, c = i === 3 ? 0xf4ecd8 : i % 2 ? col : mixC(col); dt.quad(M(-v, q + t, b), M(v, q + t, b), M(w, p + t, a), M(-w, p + t, a), .2, .2, 0x26262c, 0); dt.quad(M(-w, p, a), M(w, p, a), M(v, q, b), M(-v, q, b), .2, .2, c, 0); dt.quad(M(v, q, b), M(w, p, a), M(w, p + t, a), M(v, q + t, b), .2, .02, 0xc89a68, 0); dt.quad(M(-w, p, a), M(-v, q, b), M(-v, q + t, b), M(-w, p + t, a), .2, .02, 0xc89a68, 0) }
+    for (const a of [-.21, .21]) { bx(-.075, .045, a - .014, .075, .068, a + .014, 0xb8bcc4, L.metal); bx(-.03, .066, a - .03, .03, .097, a + .03, 0x8a8e96, L.metal); for (const q of [-1, 1]) { bx(q * .088 - .018, .012, a - .029, q * .088 + .018, .06, a + .029, wc); bx(q * .088 - .017, .002, a - .017, q * .088 + .017, .07, a + .017, wc) } }
+  };
+  const mixC = c => (c >> 1) & 0x7f7f7f, HC = (i, n) => hash(cx * 16 + i, cz, n), PAINT = [0xc8303a, 0xe8e4dc, 0x3060a0, 0x282830, 0x3a7858, 0x8a9098, 0x6a2838, 0xb8a078, 0x58a0a8, 0xd87838], CYC = [0x2a8a88, 0xd84848, 0xf0c040, 0x30343c, 0xe8e4d8, 0x5078c0, 0xe88aa0, 0x58a058];
+  const put = (type, x, y, z, yaw, col) => k.cars.push({ id: cx + '_' + cz + '_' + k.cars.length, type, x, y, z, yaw, col }), cyc = (x, y, z, yaw, i) => put('cycle', x, y, z, yaw, CYC[floor(HC(i, 196) * 8)]);
+  const style = (c, i) => { if (c.type !== 'car') return; const r = HC(i, 191); if (r < .3) return; c.type = r < .5 ? 'hatch' : r < .66 ? 'wagon' : r < .84 ? 'pickup' : 'taxi'; if (c.type === 'taxi') c.col = 0xf0b820; else if (HC(i, 192) < .5) c.col = PAINT[floor(HC(i, 193) * 10)] };
+  const streetProps = () => {
+    // more cars along the kerbs of the other three streets, between the corners. Two lanes stay open
+    for (let i = 0; i < 4; i++) { const a = 14 + i * 11, f = HC(i, 187) < .5; for (const [n, p, x, z, w] of [[188, .24, X + a, Z + 4.4, PI / 2], [189, .16, X + 59.6, Z + a, 0], [190, .16, X + a, Z + 59.6, PI / 2]]) if (HC(i, n) < p) { const q = i + n; put(HC(q, 194) < .16 ? 'van' : 'car', x, 0, z, w + (f ? PI : 0), PAINT[floor(HC(q, 195) * 10)]) } }
+    k.cars.forEach(style); const y = .22;
+    if (!k.life) { // skate park
+      for (const [i, bx, bz, w] of [[0, 32.5, 27, .4], [1, 24.5, 21.8, 2.1], [2, 44, 35, 1.2], [3, 34.2, 41.5, 0]]) if (HC(i, 185) < .8) board(X + bx, y + .02, Z + bz, w + HC(i, 186) * .8, HC(i, 184) < .25 ? 1 : 0, HC(i, 197)); board(X + 44, 3 - 2.78, Z + 36.86, 0, 2, HC(5, 197)); cyc(X + 33.4, y + .02, Z + 20.4, .5, 0); if (HC(1, 185) < .6) cyc(X + 35, y + .02, Z + 20.1, .8, 1); return }
+    for (let q = 0; q < 4; q++) for (let e = 0; e < 2; e++) { // along the side walls, clear of doors (z0 + 6 to 15.3), corners and lamps
+      const i = q * 2 + e, r = HC(i, 185), s = q & 1 ? 1 : -1, x = X + (q & 1 ? 56 : 8), z = Z + 8 + (q >> 1) * 26 + (e ? 18.6 : 3), v = HC(i, 186), yw = v < .5 ? 0 : PI; if (r < .1) cyc(x + s * .42, y, z + v - .5, yw, i);
+      else if (r < .17) { for (const o of [-1.05, 1.05]) { cyc(x + s * .5, y, z + o, yw, i + (o > 0 ? 8 : 0)); const px = x + s * .2; for (const j of [-.32, .32]) dt.prism(px, z + o + j, .025, .025, y, y + .78, 6, 0xa8acb4, L.metal); dt.box(px - .025, y + .75, z + o - .34, px + .025, y + .8, z + o + .34, 0xa8acb4, L.metal) } }
+      else if (r < .27) board(x + s * .2, y, z + v - .5, s > 0 ? -PI / 2 : PI / 2, 2, HC(i, 197)); else if (r < .32) board(x + s * (.7 + v * .5), y, z + v * 2 - 1, v * T, v < .3 ? 1 : 0, HC(i, 197)) }
+  };
+  const wildProps = near0 => { // now and then someone left a bicycle in the woods
+    if (HC(0, 185) > (mtn(X, Z) ? .05 : .09)) return; const x = X + 8 + HC(1, 186) * 48, z = Z + 8 + HC(2, 186) * 48, y = hAt(x, z), sl = hypot(hAt(x + 1, z) - y, hAt(x, z + 1) - y); if (sl > .25 || near0(x, z) || k.box.some(b => x > b.x0 - 1.4 && x < b.x1 + 1.4 && z > b.z0 - 1.4 && z < b.z1 + 1.4)) return; cyc(x, y, z, HC(3, 186) * T, 0) };
+  const mtn = (x, z) => hAt(x + 32, z + 32) > 26;
 
   if (k.city) {
     for (let j = 0; j < 8; j++)for (let i = 0; i < 8; i++) { const x = X + i * 8, z = Z + j * 8; if (i % 7 && j % 7) continue; g.quad([x, 0, z + 8], [x + 8, 0, z + 8], [x + 8, 0, z], [x, 0, z], 8, 8, 0x62626c, L.road) }
@@ -158,7 +185,7 @@ function chunk(cx, cz) {
     }
     for (let i = 0; i < 4; i++)if (R() < .6) car(R() < .32 ? 'bike' : R() < .3 ? 'van' : 'car', X + 4.4, 0, Z + 14 + i * 11, R() < .5 ? 0 : PI);
     for (const [lx, lz] of [[7, 20], [7, 46], [20, 7], [46, 7]]) { g.prism(X + lx, Z + lz, .1, .06, .2, 6, 7, 0x3c3c44, 0); solid(X + lx - .08, .2, Z + lz - .08, X + lx + .08, 6, Z + lz + .08); const dx = lx === 7 ? -1.8 : 0, dz = lz === 7 ? -1.8 : 0; g.box(X + lx + min(dx, -.05), 5.9, Z + lz + min(dz, -.05), X + lx + .05, 6, Z + lz + .05, 0x3c3c44, 0); g.box(X + lx + dx - .22, 5.76, Z + lz + dz - .22, X + lx + dx + .22, 5.9, Z + lz + dz + .22, 0xffe0a0, L.glow); lamp(X + lx + dx, 5.6, Z + lz + dz, 0xffaa58, 13, 2.4, 2.2) }
-    cityLife();
+    cityLife(); streetProps();
   } else {
     const n = CN + 1, m = n + 2, hh = new Float32Array(m * m); for (let j = 0; j < m; j++)for (let i = 0; i < m; i++)hh[j * m + i] = hAt(X + (i - 1) * CC, Z + (j - 1) * CC);
     const h = k.h = new Float32Array(n * n), nor = [], mw = [], tint = [], autumn = smooth(.55, .68, noise(X / 330, Z / 330, 88));
@@ -182,7 +209,7 @@ function chunk(cx, cz) {
       if (!(i % 4)) for (const s of [-RW - .7, RW + .7]) { const p = e(xa, za, s, 0); g.prism(p[0], p[2], .07, .07, p[1] - .4, p[1] + .9, 6, 0xe8e8e8, 0, { cap: 0xd03030 }) }
     }
     // roadside stop: a store, sometimes with a jump ramp and bikes outside
-    const clear = []; { const i = floor((X + 32) / STOP), sx = stopX(i), sz = roadZ(sx, kl); if (hash(i, kl, 21) < .8 && sx >= X && sx < X + CS) { clear.push([sx, sz, 40]); if (sz >= Z && sz < Z + CS) { const y = hAt(sx, sz) + .05, x0 = sx - 9, z0 = sz + 10, ty = pick(R, ['smokes', 'smokes', 'arms', 'threads']); box(x0 - 2, y - 2, z0 - 3, x0 + 20, y + .12, z0 + 16, 0x9b968e, L.concrete); shop(ty, (u, v) => [x0 + 18 - v, z0 + u], y + .12, 18, 14, y + 4.6, 0xd8c0a0); g.box(x0 - .4, y + 4.6, z0 - .4, x0 + 18.4, y + 5.1, z0 + 14.4, 0x8a4038, L.concrete, { topL: L.roof }); solid(x0 - .4, y + 4.6, z0 - .4, x0 + 18.4, y + 5.1, z0 + 14.4); car('bike', x0 + 2, y + .12, z0 - 1.6, PI / 2); car(R() < .5 ? 'bike' : 'car', x0 + 14.5, y + .12, z0 - 2, PI / 2); pad(x0 + 9, y + 5.1, z0 + 7, 27, 0xffc040); const rx = sx - 26; ramp(rx - 5, hAt(rx, sz - 1.8) - .3, sz - 3.6, rx + 5, hAt(rx, sz - 1.8) + 2.8, sz - .4, 0, 1, 0xe0a030, L.plank) } } }
+    let stop = null; const clear = []; { const i = floor((X + 32) / STOP), sx = stopX(i), sz = roadZ(sx, kl); if (hash(i, kl, 21) < .8 && sx >= X && sx < X + CS) { clear.push([sx, sz, 40]); if (sz >= Z && sz < Z + CS) { const y = hAt(sx, sz) + .05, x0 = sx - 9, z0 = sz + 10, ty = pick(R, ['smokes', 'smokes', 'arms', 'threads']); box(x0 - 2, y - 2, z0 - 3, x0 + 20, y + .12, z0 + 16, 0x9b968e, L.concrete); shop(ty, (u, v) => [x0 + 18 - v, z0 + u], y + .12, 18, 14, y + 4.6, 0xd8c0a0); g.box(x0 - .4, y + 4.6, z0 - .4, x0 + 18.4, y + 5.1, z0 + 14.4, 0x8a4038, L.concrete, { topL: L.roof }); solid(x0 - .4, y + 4.6, z0 - .4, x0 + 18.4, y + 5.1, z0 + 14.4); car('bike', x0 + 2, y + .12, z0 - 1.6, PI / 2); car(R() < .5 ? 'bike' : 'car', x0 + 14.5, y + .12, z0 - 2, PI / 2); pad(x0 + 9, y + 5.1, z0 + 7, 27, 0xffc040); const rx = sx - 26; ramp(rx - 5, hAt(rx, sz - 1.8) - .3, sz - 3.6, rx + 5, hAt(rx, sz - 1.8) + 2.8, sz - .4, 0, 1, 0xe0a030, L.plank); stop = [x0, y + .12, z0] } } }
     const near0 = (x, z) => { const kk = lane(z), i = floor(x / STOP); return hypot(x, z) < 7 || abs(z - roadZ(x, kk)) < 9 || (abs(x - stopX(i)) < 26 && abs(z - roadZ(x, kk)) < 32) };
     const spot = (m = 3) => [X + m + R() * (CS - 2 * m), Z + m + R() * (CS - 2 * m)];
     const rock = (x, z, s) => { const y = H(x, z), a = s * (.9 + R() * .5), b = s * (.9 + R() * .5), t = s * (.55 + R() * .5), sn = y > 34; g.blob(x, y, z, a, t * 1.5, 0x9a928c, L.rock, R, { rz: b, top: t, j: .16, cap: sn ? 0xf0f4fa : mt ? 0xb0aaa0 : 0x7fa050, capL: sn ? L.snow : mt ? L.rock : L.grass }); solid(x - a * .72, y - 1.5, z - b * .72, x + a * .72, y + t, z + b * .72) };
@@ -208,6 +235,7 @@ function chunk(cx, cz) {
       for (let i = 0; i < 150; i++) { const [x, z] = spot(.5); if (abs(z - roadZ(x, kl)) < 5) continue; const y = H(x, z) - .08, a = R() * PI, s = .5 + R() * .6, t = .5 + R() * .7, up = [0, 1, 0], N = [up, up, up], c = autumn > .5 ? 0xb09a50 : 0x90b060; for (const o of [0, 1.57]) { const dx = cos(a + o) * s, dz = sin(a + o) * s, A = [x - dx, y, z - dz], B = [x + dx, y, z + dz], C = [x + dx, y + t, z + dz], D = [x - dx, y + t, z - dz]; dt.tri(A, B, C, [0, 0], [1, 0], [1, 1], c, L.tuft, .8, .8, 1.1, N); dt.tri(A, C, D, [0, 0], [1, 1], [0, 1], c, L.tuft, .8, 1.1, 1.1, N) } }
       if (R() < .4) { const [x, z] = spot(8); if (!near0(x, z)) kick(x, z) } if (R() < .1) { const [x, z] = spot(10); if (!near0(x, z)) car('bike', x, H(x, z), z, R() * T) }
     }
+    if (stop) { const [x, y, z] = stop; cyc(x + 5.4, y, z - .5, PI / 2, 2); board(x + 13.4, y, z - .22, 0, 2, HC(4, 197)); } k.cars.forEach(style); wildProps(near0);
     k.place = mt ? 'Mountains' : autumn > .5 ? 'Autumn woods' : 'Forest'; if (onRoad) k.road = true;
   }
   k.place ??= 'City'; k.main = g.out(); k.detail = dt.out(); return k;

@@ -9,7 +9,7 @@ export const it = s => s && ITEMS[s.id];
 export function give(id, n = 1) { inv.bagged = false; const I = ITEMS[id]; for (const s of [inv.off, ...inv.s]) if (s?.id === id && s.n < I.max && n > 0) { const k = Math.min(n, I.max - s.n); s.n += k; n -= k } for (let i = 0; i < SLOTS && n > 0; i++)if (!inv.s[i]) { if (i >= HOT) inv.bagged = true; const k = Math.min(n, I.max); inv.s[i] = { id, n: k }; n -= k } changed(); return n }
 export const room = (id, n) => [inv.off, ...inv.s].reduce((k, s, i) => k + (!s ? i ? ITEMS[id].max : 0 : s.id === id ? ITEMS[id].max - s.n : 0), 0) >= n;
 export const take = (s, n = 1) => { s.n -= n; if (s.n <= 0) { if (inv.off === s) inv.off = null; const i = inv.s.indexOf(s); if (i >= 0) inv.s[i] = null; if (inv.cursor === s) inv.cursor = null } changed() };
-export const starter = () => { inv.s.fill(null);['karambit', 'butterfly', 'revolver', 'smg', 'shotgun'].forEach((id, i) => inv.s[i] = { id, n: 1 }); inv.s[HOT] = { id: 'can', n: 3 }; inv.off = { id: 'cigs', n: 10 }; inv.wear = { top: { id: 'hoodie_navy', n: 1 }, gloves: null, wrist: null }; G.cash = 100 };
+export const starter = () => { inv.s.fill(null);['karambit', 'butterfly', 'revolver', 'smg', 'shotgun', 'pistol'].forEach((id, i) => inv.s[i] = { id, n: 1 }); inv.s[HOT] = { id: 'can', n: 3 }; inv.off = { id: 'cigs', n: 10 }; inv.wear = { top: { id: 'hoodie_navy', n: 1 }, gloves: null, wrist: null }; G.cash = 100 };
 /* a slot is addressed as 's:12', 'off' or 'w:top' */
 export const get = a => a === 'off' ? inv.off : a[0] === 'w' ? inv.wear[a.slice(2)] : inv.s[+a.slice(2)];
 export const set = (a, v) => { if (a === 'off') inv.off = v; else if (a[0] === 'w') inv.wear[a.slice(2)] = v; else inv.s[+a.slice(2)] = v };

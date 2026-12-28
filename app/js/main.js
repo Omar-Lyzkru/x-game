@@ -15,7 +15,7 @@ export async function enterWorld(kind, seed, save) {
   P.spawn.set(x, y + .6, z); respawn(); let far = 0; for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, h = ray(near.set(x, y + 1.8, z), V(-sin(a), -.03, -cos(a)), 130), t = h ? h.t : 131 + i % 5; if (t > far) { far = t; P.yaw = a } } if (save) P.yaw = save.yaw;
   G.loaded = true; bar(1, 'Ready'); worldTick(0); changed(); vm.view(.016); await wait(); $('load').hidden = true;
 }
-const store = () => { if (G.loaded) saveGame({ seed: G.seed, p: P.p.toArray(), yaw: P.yaw, clock, cash: G.cash, s: inv.s, off: inv.off, wear: inv.wear, hp: health.hp.v }) };
+const store = () => { if (G.loaded) saveGame({ seed: G.seed, p: P.p.toArray(), yaw: P.yaw, clock, cash: G.cash, s: inv.s, off: inv.off, wear: inv.wear, hp: health.hp.v, v: 2 }) };
 setInterval(store, 10000); addEventListener('beforeunload', store); addEventListener('pagehide', store);
 
 /* ---------- loop ---------- */
@@ -26,7 +26,7 @@ export function tick(dt) {
     post.uniforms.tint.value = health.update(dt, () => { clearKeys(); vm.C.st = 'none'; if (P.ride) vh.dismount(); respawn() }); if (out) { clearKeys(); P.v.x *= .96; P.v.z *= .96 }
     if (P.ride) vh.rideSteps(dt); else { gather(); const n = max(1, ceil(dt * 120)); for (let i = 0; i < n; i++)sim(dt / n) }
     if (!G.invOpen && (want || (G.mouseL && vm.auto()))) { vm.attack(want); want = false } vm.view(dt); places.updatePlaces(dt); vh.updateVehicles(dt); worldTick(dt);
-    const sp = P.v.length(); post.uniforms.rush.value = damp(post.uniforms.rush.value, clamp((sp - 20) / 25, 0, 1), 6, dt); snd.loops(sp, P.slide && P.ground || !!P.ride?.slip && P.ground, P.ride?.type, vh.revs(), places.sirenLevel()); if (P.slide && P.ground && Math.random() < .6) puff(P.p, 1); ambience(dt, P.p); updateFx(dt, G.time); ui.hud(dt);
+    const sp = P.v.length(); post.uniforms.rush.value = damp(post.uniforms.rush.value, clamp((sp - 20) / 25, 0, 1), 6, dt); snd.loops(sp, P.slide && P.ground || !!P.ride?.slip && P.ground, P.ride?.type === 'cycle' ? null : P.ride?.type, vh.revs(), places.sirenLevel()); if (P.slide && P.ground && Math.random() < .6) puff(P.p, 1); ambience(dt, P.p); updateFx(dt, G.time); ui.hud(dt);
   } else if (G.loaded && !G.paused) { const a = G.time * .05; cam.position.set(P.spawn.x + cos(a) * 34, 0, P.spawn.z + sin(a) * 34); let g = -1e9; for (const [q, r] of [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6]]) g = max(g, terrain(cam.position.x + q, cam.position.z + r)); cam.position.y = max(g + 14, P.spawn.y + 30); cam.fov = 62; cam.updateProjectionMatrix(); cam.lookAt(P.spawn.x, P.spawn.y + 8, P.spawn.z); cam.updateMatrixWorld(); places.updatePlaces(dt); G.prompt = null; vh.updateVehicles(dt); worldTick(dt); updateFx(dt, G.time) }
   if (G.loaded) stream(P.p.x, P.p.z);
 }
@@ -56,8 +56,8 @@ let wh = 0; addEventListener('wheel', e => { if (!G.playing || G.invOpen || perf
 /* ---------- boot ---------- */
 (async () => {
   try {
-    resize(); bar(.04, 'Loading'); await document.fonts.load('20px "Jersey 20"').catch(() => { }); await wait(); makeTextures(); bar(.2, 'Growing hands'); await wait(); vh.initVehicles(); vh.initCockpit(); const sv = loadGame(); if (sv?.s) { const ok = s => s && items.ITEMS[s.id] ? s : null; inv.s = sv.s.map(ok); inv.off = ok(sv.off); inv.wear = { top: ok(sv.wear?.top), gloves: ok(sv.wear?.gloves), wrist: ok(sv.wear?.wrist) }; G.cash = sv.cash | 0; health.hp.v = clamp(sv.hp ?? 100, 1, 100) } else starter();
-    vm.initHands(); bar(.36, 'Stocking the shelves'); await wait(); items.makeIcons(); await wait(); ui.hotbar(); await enterWorld('city', sv?.seed, sv); requestAnimationFrame(loop); G.ready = true;
+    resize(); bar(.04, 'Loading'); await document.fonts.load('20px "Jersey 20"').catch(() => { }); await wait(); makeTextures(); bar(.2, 'Growing hands'); await wait(); vh.initVehicles(); vh.initCockpit(); const sv = loadGame(); if (sv?.s) { const ok = s => s && items.ITEMS[s.id] ? s : null; inv.s = sv.s.map(ok); inv.off = ok(sv.off); inv.wear = { top: ok(sv.wear?.top), gloves: ok(sv.wear?.gloves), wrist: ok(sv.wear?.wrist) }; G.cash = sv.cash | 0; health.hp.v = clamp(sv.hp ?? 100, 1, 100); if (!(sv.v >= 2) && !inv.s.some(s => s && items.ITEMS[s.id].type === 'pistol')) { const i = inv.s.indexOf(null); if (i >= 0) inv.s[i] = { id: 'pistol', n: 1 } } } else starter();
+    await vm.initHands(); bar(.36, 'Stocking the shelves'); await wait(); items.makeIcons(); await wait(); ui.hotbar(); await enterWorld('city', sv?.seed, sv); requestAnimationFrame(loop); G.ready = true;
   } catch (e) { console.error(e); $('loadword').textContent = 'Could not start: ' + e.message }
 })();
 window.game = { G, P, K, MV, opt, inv, vm, vh, places, items, ui, health, cam, chunks, ps, tick, draw, setPlay, enterWorld, jumpKey, respawn, give, changed, setClock, terrain, renderer, ray, scene, feel, store };

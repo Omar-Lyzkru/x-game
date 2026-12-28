@@ -1,5 +1,5 @@
 // Menus, inventory screen, HUD.
-import { opt, saveOpt, G, NAME } from './state.js'; import { ITEMS, icons } from './items.js'; import { inv, HOT, SLOTS, click, quick, swapKey, changed, get, held } from './inventory.js'; import { P } from './player.js'; import { hp, HEALTH, dark, cigCount } from './health.js'; import { snd } from './audio.js'; import { SKINS } from './hands.js'; import { ammoText, restyle, refresh, C } from './viewmodel.js'; import { throwItem, ui } from './places.js'; import { resize, sun, renderer, chunks, clock } from './world.js'; import { hypot, floor } from './util.js';
+import { opt, saveOpt, G, NAME } from './state.js'; import { ITEMS, icons } from './items.js'; import { inv, HOT, SLOTS, click, quick, swapKey, changed, get, held } from './inventory.js'; import { P } from './player.js'; import { post } from './world.js'; import { hp, HEALTH, dark, cigCount } from './health.js'; import { snd } from './audio.js'; import { SKINS } from './hands.js'; import { ammoText, restyle, refresh, C } from './viewmodel.js'; import { throwItem, ui } from './places.js'; import { resize, sun, renderer, chunks, clock } from './world.js'; import { hypot, floor } from './util.js';
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export { $ };
 const cell = s => s ? `<img src="${icons[s.id]}" alt="${esc(ITEMS[s.id].name)}" draggable="false">${s.n > 1 ? `<b>${s.n}</b>` : ''}` : '';
@@ -14,7 +14,11 @@ $('inv').addEventListener('mousedown', e => { const el = e.target.closest('[data
 let hover = null; $('inv').addEventListener('mousemove', e => { $('cursor').style.transform = `translate(${e.clientX}px,${e.clientY}px)`; hover = e.target.closest('[data-a]')?.dataset.a || null; const s = hover && !inv.cursor && get(hover), t = $('tipx'); t.hidden = !s; if (s) { const I = ITEMS[s.id]; t.textContent = I.name + (I.type === 'cigs' ? `. Each heals ${HEALTH.cig}` : ''); t.style.transform = `translate(${e.clientX + 16}px,${e.clientY - 30}px)` } });
 export const invKey = e => { const m = /^Digit([1-9])$/.exec(e.code); if (!m) return; if (m[1] > HOT) say(`The hotbar has ${HOT} slots. Use 1–${HOT}.`); else if (hover) { if (swapKey(hover, m[1] - 1) === false) say('That item does not fit there.'); else snd.play('ui') } };
 const hint = $('hint').textContent; let sayT; function say(s) { snd.play('no'); $('hint').textContent = s; $('hint').className = 'warn'; clearTimeout(sayT); sayT = setTimeout(() => { $('hint').textContent = hint; $('hint').className = '' }, 2600) }
-export function openInv(o) { G.invOpen = o; $('inv').hidden = !o; $('tipx').hidden = true; if (o) drawInv(); else if (inv.cursor) { const c = inv.cursor, i = inv.s.indexOf(null); inv.cursor = null; if (i >= 0) inv.s[i] = c; else throwItem(c); changed() } }
+/* the world stays in view behind the bag. Only the part under the panel is softened, inside the picture's own pixels */
+function pane() { const v = post.uniforms.pane.value; if (!G.invOpen) return v.set(0, 0, 0, 0); const r = document.querySelector('.panel').getBoundingClientRect(), w = innerWidth, h = innerHeight; v.set(r.left / w, 1 - r.bottom / h, r.right / w, 1 - r.top / h) }
+addEventListener('resize', pane);
+export function openInv(o) { G.invOpen = o; $('inv').hidden = !o; $('tipx').hidden = true; if (o) drawInv(); pane();
+  if (!o && inv.cursor) { const c = inv.cursor, i = inv.s.indexOf(null); inv.cursor = null; if (i >= 0) inv.s[i] = c; else throwItem(c); changed() } }
 /* HUD */
 let toastT = 0; ui.toast = s => { $('toast').textContent = s; $('toast').style.opacity = 1; toastT = 2.6 }; ui.cash = n => pop('gain', (n < 0 ? '-$' : '+$') + Math.abs(n), n < 0);
 const pop = (at, s, neg) => { const e = document.createElement('div'); e.textContent = s; e.className = neg ? 'neg' : ''; $(at).append(e); setTimeout(() => e.remove(), 1500) }; ui.hp = n => pop('hpgain', (n > 0 ? '+' : '') + n, n < 0);

@@ -1,5 +1,5 @@
 // Runs the game in headless Chromium with the clock under test control. Needs Playwright (npm i -D playwright, or a global one).
-const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright'); const root = path.join(__dirname, '..', 'app'), M = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
+const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright'); const root = path.join(__dirname, '..', 'app'), M = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png' };
 module.exports = async (fn, o = {}) => {
   const srv = http.createServer((q, r) => { const f = path.join(root, decodeURIComponent(q.url.split('?')[0])); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': M[path.extname(f)] || 'application/octet-stream' }); r.end(d) }) }).listen(0), port = await new Promise(r => srv.on('listening', () => r(srv.address().port)));
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.errors = [];
