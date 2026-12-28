@@ -114,7 +114,7 @@ function install(k) { const id = key(k.cx, k.cz); pending.delete(id); if (chunks
 function remove(k) { for (const m of [k.mesh, k.det]) if (m) { scene.remove(m); m.geometry.dispose(); m.material.dispose() } for (const f of hooks.drop) f(k); chunks.delete(key(k.cx, k.cz)) }
 export function stream(px, pz) {
   const cx = floor(px / CS), cz = floor(pz / CS), c = key(cx, cz), r = ceil(opt.view / CS), all = !G.loaded; if (haloAt !== c) { haloAt = c; lamps.placeHalos(chunks, cx, cz) }
-  for (let i = 0; arrivals.length && (all || i < 2); i++) install(arrivals.shift());
+  for (let i = 0; arrivals.length && (all || i < (arrivals.length > 5 ? 2 : 1)); i++) install(arrivals.shift());
   if (c + r !== lastC) { lastC = c + r; order = []; for (let j = -r; j <= r; j++)for (let i = -r; i <= r; i++) { const d = i * i + j * j; if (d <= (r + .3) ** 2 && !chunks.has(key(cx + i, cz + j))) order.push([cx + i, cz + j, d]) } order.sort((a, b) => b[2] - a[2]); for (const k of [...chunks.values()]) if (hypot(k.cx - cx, k.cz - cz) > r + 1.6) remove(k) }
   for (const w of workers) while (w.busy < 2 && order.length) { const [x, z] = order.pop(), id = key(x, z); if (chunks.has(id) || pending.has(id)) continue; pending.add(id); w.busy++; w.postMessage({ cx: x, cz: z, world: worldId }) }
   for (const k of chunks.values()) { const d = hypot(k.cx * CS + 32 - px, k.cz * CS + 32 - pz); if (k.det) k.det.visible = d < 135; if (k.mesh) k.mesh.castShadow = d < 125 }

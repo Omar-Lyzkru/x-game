@@ -4,7 +4,8 @@
 html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--bone);font:22px/1.2 'Jersey 20',ui-monospace,monospace;user-select:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block}img{image-rendering:pixelated}
 #hud{position:fixed;inset:0;pointer-events:none;display:none;text-shadow:2px 2px 0 #000a}.play #hud{display:block}
-#cross{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;background:#fff;box-shadow:0 0 0 1px #0008}#cross.hit{background:#ff4b3a;transform:scale(2)}
+#cross{--g:5px;position:absolute;left:50%;top:50%;width:0;height:0}#cross i{position:absolute;background:#5dff7a;outline:1px solid #000a}#cross i:nth-child(-n+2){width:8px;height:2px;top:-1px}#cross i:nth-child(n+3){width:2px;height:8px;left:-1px}#cross i:nth-child(1){right:var(--g)}#cross i:nth-child(2){left:var(--g)}#cross i:nth-child(3){bottom:var(--g)}#cross i:nth-child(4){top:var(--g)}#cross.hit i{background:#ff4b3a}
+#trick{position:absolute;left:0;right:0;bottom:178px;display:grid;justify-items:center;line-height:1.05;opacity:0;transform:translateY(8px);transition:opacity .16s,transform .16s}#trick b{font-weight:400;font-size:34px}#trick span{font-size:27px;color:#ffd27a}#trick.on,#trick.won,#trick.lost{opacity:1;transform:none}#trick.won span{color:#b8e08a}#trick.lost b{color:#ff8a78}
 #toast{position:absolute;left:0;right:0;top:15%;text-align:center;font-size:32px;opacity:0;transition:opacity .3s}
 #prompt{position:absolute;left:50%;top:60%;transform:translateX(-50%);display:flex;gap:10px;align-items:center;padding:6px 14px 6px 6px;background:#17110fcc;font-size:24px;overflow:hidden}
 kbd{font:inherit;background:var(--bone);color:var(--ink);text-shadow:none;padding:0 9px}#pfill{position:absolute;left:0;bottom:0;height:4px;width:0;background:var(--red)}
