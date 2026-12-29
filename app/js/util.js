@@ -52,4 +52,4 @@ export const topOf = (b, x, z) => { if (!b.w) return b.y1; let t = b.w.ax ? (cla
 export const L = { plain: 0, grass: 1, rock: 2, brick: 3, concrete: 4, window: 5, road: 6, bark: 7, leaf: 8, plank: 9, snow: 10, metal: 11, glass: 12, roof: 13, tuft: 14, glow: 15, sign: 16, tile: 17, cash: 18, paper: 19, straw: 20, twig: 21, crown: 22, fir: 23, books: 24, graff: 25 };
 export const SHOPS = ['smokes', 'threads', 'arms', 'bank'];
 /* what cars get painted in: the plain colours of a real car park */
-export const CARS = [0xc4c2ba, 0x878b8d, 0x54585b, 0x222426, 0x27374a, 0x44596c, 0x5c2523, 0x34463a, 0x90836c, 0x493a31];
+export const CARS = [0xbab6aa, 0x8a9294, 0x66705e, 0x26282a, 0x2a3c52, 0x688092, 0x7c2e28, 0x3c5040, 0xa4926e, 0x5a4232];

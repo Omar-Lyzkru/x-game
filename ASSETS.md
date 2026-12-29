@@ -7,7 +7,7 @@ No outside textures or sounds are used. The hand mesh and the bare body shapes b
 | --- | --- | --- | --- |
 | Mochiy Pop One (font), cut down to the letters the game uses | `app/fonts/mochiy-pop-one-subset.woff2` | Google Fonts, "Mochiy Pop One", from https://github.com/google/fonts folder `ofl/mochiypopone` | SIL Open Font License 1.1, text in `app/fonts/OFL.txt` |
 | Hand mesh and joints | `app/hand/` | npm package `@webxr-input-profiles/assets` 1.0.20, file `dist/profiles/generic-hand/right.glb` | MIT, text in `app/hand/LICENSE.txt` |
-| Body shapes behind the people (base mesh, body and face shapes, joint weights) | `app/people/people.bin`, `faces.bin`, `faces.png` | MakeHuman, from https://github.com/makehumancommunity/mpfb2 commit `30c159e4632ce72a6c0c6ec9650987cf432608cc`, folder `src/mpfb/data` | CC0 1.0, text in `app/people/LICENSE.txt` |
+| Body shapes behind the people (base mesh, body and face shapes, joint weights) | `app/people/people.bin`, `faces.bin`, `faces.png` | MakeHuman, from https://github.com/makehumancommunity/mpfb2 commit `33c2ef9af463d4e3c245026dfb5e27902584102c`, folder `src/mpfb/data` | CC0 1.0, text in `app/people/LICENSE.txt` |
 | three.js r170 (3D library) | `app/lib/` | https://github.com/mrdoob/three.js | MIT, text in `app/lib/three.LICENSE` |
 
 Before adding a file from outside: check the license of that exact download, make sure it allows changes and use in a game, and add a row.
