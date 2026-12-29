@@ -34,7 +34,7 @@ const orbit = { d: 1.8, k: { x: hold(-.12, .24, 1.45, 1.8), y: hold(.09, .24, 1.
 const clash = { d: 1.3, k: { x: [0, 0, .24, -.13, .42, -.17, .52, -.13, .7, -.17, .95, -.1, 1.3, 0], y: hold(.09, .24, .95, 1.3), b: hold(.5, .24, .95, 1.3), c: [0, 0, .24, .3, .95, .3, 1.3, 0] }, s: [.41, 'clack', .69, 'clack'] };
 const roll = { d: 1.5, k: { x: hold(-.13, .25, 1.15, 1.5), y: hold(.09, .25, 1.15, 1.5), b: hold(.6, .25, 1.15, 1.5), c: [0, 0, .3, .6, .7, -.7, 1.15, .4, 1.5, 0] }, s: [.1, 'swish', .55, 'swish', 1, 'swish'] };
 
-const make = (l, cuts, draw, trick, o = {}) => ({ knife: 1, hand: [.25, -.21, -.47, .05, .62, .16], tip: PI / 2, reach: l * 2.2 - .13, cuts, draw, trick, pivot: [0, -.054, 0], look: look(3.2), ...o });
+const make = (l, cuts, draw, trick, o = {}) => ({ knife: 1, hand: [.262, -.205, -.47, .02, .6, .5], tip: PI / 2, reach: l * 2.2 - .13, cuts, draw, trick, pivot: [0, -.054, 0], look: look(3.2), ...o });
 const F = p => ({ draw: p, look: look(3.4, { p: [1.62, 0, 1.76, -PI, 2.02, -PI, 2.18, 0] }, [1.75, 'click', 2.17, 'clack']) }), big = { look: look(3.6) };
 /* l: how far the tip is from the guard */
 export const MOVES = {

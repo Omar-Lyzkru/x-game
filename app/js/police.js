@@ -105,7 +105,7 @@ function steer(u, dt) {
 /* ---------- officers on foot ---------- */
 const pool = [];
 export function initPolice() { // built once, so nobody has to be made in the middle of a chase
-  for (let i = 0; i < PO.men; i++) { pool.push(person({ job: 'police', seed: i * 3.7 + .5, kin: ['dog', 'human', 'cat', 'bear', 'horse', 'fox', 'human'][i] })) }
+  for (let i = 0; i < PO.men; i++) { pool.push(person({ job: 'police', seed: i * 3.7 + .5 })) }
   const was = hooks.hit; hooks.hit = (f, len) => was(f, len) || hitMan(f, len); events.veh = shotCar;
 }
 export function shotCar(v, n) { const u = units.find(u => u.v === v); if (!u || u.hp <= 0) return; u.hp -= n; if (u.hp <= 0) { crime('wreck'); snd.play('crash', .6); if (u.crew) getOut(u, 9); v.full = false } }
