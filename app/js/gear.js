@@ -1,6 +1,6 @@
 // Things people can wear on top of their clothes: hats, masks, bags and so on. Each is a small group of shapes that hangs on a bone, so it moves with them.
 // A head is about 0.23 wide and its crown is 0.31 above the bone it hangs on. Faces look along -Z.
-import { THREE, V } from './world.js'; import { T, PI, sin, cos } from './util.js'; import { lit } from './lamps.js';
+import { THREE, V } from './world.js'; import { T, PI, sin, cos } from './util.js'; import { lit } from './lamps.js'; import { HS } from './people.js';
 const M = (c, o = {}) => lit(new THREE.MeshPhongMaterial({ color: c, shininess: 14, specular: 0x222222, side: THREE.DoubleSide, ...o })), shade = (c, k) => new THREE.Color(c).multiplyScalar(k).getHex(), GOLD = 0xe0ac38, INK = 0x1c1a20;
 const put = (g, geo, m, x = 0, y = 0, z = 0, a = 0, b = 0, c = 0, sx = 1, sy = 1, sz = 1) => { const e = new THREE.Mesh(geo, m); e.position.set(x, y, z); e.rotation.set(a, b, c); e.scale.set(sx, sy, sz); e.castShadow = true; g.add(e); return e };
 const cyl = (r0, r1, h, n = 18, open) => new THREE.CylinderGeometry(r0, r1, h, n, 1, !!open), box = (w, h, d) => new THREE.BoxGeometry(w, h, d), ball = (r, n = 16, ...a) => new THREE.SphereGeometry(r, n, 12, ...a), tor = (r, t, n = 24, a = T) => new THREE.TorusGeometry(r, t, 8, n, a);
@@ -39,4 +39,4 @@ const BACK = {
 };
 export const GEAR = { hat: HAT, face: FACE, neck: NECK, back: BACK }, BONE = { hat: 'head', face: 'head', neck: 'neck', back: 'chest' };
 /* hangs { hat: [name, colour], ... } on person o. What they wore of this before goes */
-export function wearGear(o, w) { for (const g of o.gear || []) { g.removeFromParent(); g.traverse(e => { e.geometry?.dispose(); e.material?.dispose() }) } o.gear = []; for (const k in GEAR) { const q = w[k], f = q && GEAR[k][q[0]]; if (!f) continue; const g = new THREE.Group(); f(g, q[1]); if (BONE[k] === 'head') g.scale.setScalar(o.L.wide || 1); o.b[BONE[k]].add(g); o.gear.push(g) } return o }
+export function wearGear(o, w) { for (const g of o.gear || []) { g.removeFromParent(); g.traverse(e => { e.geometry?.dispose(); e.material?.dispose() }) } o.gear = []; for (const k in GEAR) { const q = w[k], f = q && GEAR[k][q[0]]; if (!f) continue; const g = new THREE.Group(); f(g, q[1]); if (BONE[k] === 'head') { g.scale.setScalar((o.L.wide || 1) * HS / .77); if (k === 'face') g.position.z = q[0] === 'nose' ? -.018 : -.012 } /* made for bigger heads with flatter faces */ o.b[BONE[k]].add(g); o.gear.push(g) } return o }

@@ -1,5 +1,5 @@
 // World worker: turns a chunk coordinate into geometry, colliders and things to interact with.
-import { T, PI, sin, cos, abs, min, max, floor, hypot, clamp, mix, rng, pick, hash, noise, smooth, setSeed, hAt, isCity, peakField, roadZ, lane, stopX, STOP, CS, CN, CC, L, SHOPS } from './util.js'; import { cityDecor, shopDecor, wildDecor } from './decor.js'; import { SALE, PLAIN } from './knifelist.js';
+import { T, PI, sin, cos, abs, min, max, floor, hypot, clamp, mix, rng, pick, hash, noise, smooth, setSeed, hAt, isCity, peakField, roadZ, lane, stopX, STOP, CS, CN, CC, L, SHOPS, CARS } from './util.js'; import { cityDecor, shopDecor, wildDecor } from './decor.js'; import { SALE, PLAIN } from './knifelist.js';
 
 const colC = new Map();
 const lin = h => { let c = colC.get(h); if (!c) { c = [16, 8, 0].map(s => { const v = (h >> s & 255) / 255; return Math.pow(v, 1.1) }); colC.set(h, c) } return c }; // stored as sqrt(linear)
@@ -62,7 +62,7 @@ function chunk(cx, cz) {
   const pad = (x, y, z, v, c = 0x4cf0d0) => { g.prism(x, z, 1.5, 1.35, y, y + .22, 14, 0x3a3a44, L.metal, { cap: c, capL: L.glow }); k.pads.push({ x, y: y + .2, z, r: 1.7, v, c }); lamp(x, y + .6, z, c, 6, 1.1, 1.6) };
   const lamp = (x, y, z, c, r, i, s = 0) => { k.lamps.push({ x, y, z, c, r, i }); if (s) k.halos.push({ x, y, z, c, s }) };
   const ball = (x, y, z) => k.balls.push({ x, y, z, c: pick(R, [0xff4b5c, 0xffc53a, 0x43c6ff, 0xff7ae0, 0x7dff6a]), o: R() * T });
-  const car = (type, x, y, z, yaw) => k.cars.push({ id: cx + '_' + cz + '_' + k.cars.length, type, x, y, z, yaw, col: pick(R, [0xc8303a, 0xe8e4dc, 0x3060a0, 0xe8b030, 0x282830, 0x3a7858, 0x8a5aa8, 0xd87838]) });
+  const car = (type, x, y, z, yaw) => k.cars.push({ id: cx + '_' + cz + '_' + k.cars.length, type, x, y, z, yaw, col: pick(R, CARS.slice(0, 8)) });
   const tree = (x, y, z, s, leaf) => { const h = 3 * s + R() * 2 * s; g.prism(x, z, .3 * s, .17 * s, y - .5, y + h, 7, 0x7a5a40, L.bark, { cap: null }); solid(x - .2 * s, y - .5, z - .2 * s, x + .2 * s, y + h, z + .2 * s); const n = 2 + floor(R() * 2); for (let i = 0; i < n; i++)g.blob(x + (R() - .5) * 1.6 * s, y + h + i * .8 * s, z + (R() - .5) * 1.6 * s, (1.8 - .25 * i) * s, 1.35 * s, pick(R, leaf), L.leaf, R) };
   const pine = (x, y, z, s) => { g.prism(x, z, .3 * s, .2 * s, y - .6, y + 2 * s, 6, 0x6a4c38, L.bark, { cap: null }); solid(x - .25 * s, y - .6, z - .25 * s, x + .25 * s, y + 6 * s, z + .25 * s); for (let i = 0; i < 3; i++)g.prism(x, z, (2 - .5 * i) * s, i === 2 ? .01 : .5 * s, y + (1.4 + i * 1.6) * s, y + (3.7 + i * 1.7) * s, 9, y > 34 ? 0xc8dce0 : pick(R, [0x3f7550, 0x356848]), L.leaf, { cap: null, lo: .5, a: i, wob: j => j % 2 ? 1.12 : .86 }) };
 
@@ -153,7 +153,7 @@ function chunk(cx, cz) {
 
   /* bicycles, skateboards and more kinds of parked car. Decided by place (hash), never by R, so a seed keeps its layout and every older car keeps its id */
   const board = (x, y, z, yaw, how, h) => k.decks.push([x, y, z, how, yaw, h]); // how: 0 on its wheels, 1 upside down, 2 leaning on whatever is behind it. skate.js draws them, so you can take one
-  const HC = (i, n) => hash(cx * 16 + i, cz, n), PAINT = [0xc8303a, 0xe8e4dc, 0x3060a0, 0x282830, 0x3a7858, 0x8a9098, 0x6a2838, 0xb8a078, 0x58a0a8, 0xd87838], CYC = [0x2a8a88, 0xd84848, 0xf0c040, 0x30343c, 0xe8e4d8, 0x5078c0, 0xe88aa0, 0x58a058];
+  const HC = (i, n) => hash(cx * 16 + i, cz, n), PAINT = CARS, CYC = [0x2c5a58, 0x7a2e2c, 0x9c8238, 0x2b2e33, 0xb4b1a8, 0x3c5478, 0x5a5e62, 0x3e5a3e];
   const put = (type, x, y, z, yaw, col) => k.cars.push({ id: cx + '_' + cz + '_' + k.cars.length, type, x, y, z, yaw, col }), cyc = (x, y, z, yaw, i) => put('cycle', x, y, z, yaw, CYC[floor(HC(i, 196) * 8)]);
   const style = (c, i) => { const r = HC(i, 191); if (c.type === 'van' && r < .38) c.type = 'truck'; if (c.type !== 'car' || r < .13) return; c.type = r < .25 ? 'hatch' : r < .35 ? 'wagon' : r < .47 ? 'pickup' : r < .57 ? 'taxi' : r < .69 ? 'coupe' : r < .82 ? 'suv' : r < .94 ? 'muscle' : 'police'; if (c.type === 'police') c.col = 0xe8eaf0; if (c.type === 'taxi') c.col = 0xf0b820; else if (HC(i, 192) < .5) c.col = PAINT[floor(HC(i, 193) * 10)] };
   const streetProps = () => {
