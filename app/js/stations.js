@@ -4,7 +4,7 @@ export const ST = { nitro: 25, near: 9 }; export const stations = new Map(); let
 onChunk(k => { if (k.gas) stations.set(k.gas.id, k.gas) }, k => { if (k.gas) stations.delete(k.gas.id) }); export const clearStations = () => { stations.clear(); told = ''; if (G.mine) G.mine = { ...record(), v: null } };
 /* the car or bike that stands nearest to a spot */
 export function carAt(p, r = ST.near) { let b = null, m = r; for (const v of vehicles.values()) { if (v.ai || v.auto || v.full || abs(v.y - p.y) > 2.5) continue; const d = hypot(v.x - p.x, v.z - p.z); if (d < m) { m = d; b = v } } return b }
-const tmp = [], at = V(); const room = (x, y, z) => { gatherBoxes(tmp, at.set(x, y, z), 3); return !tmp.some(b => b.x1 > x - 2.4 && b.x0 < x + 2.4 && b.z1 > z - 2.4 && b.z0 < z + 2.4 && b.y0 < y + 1.6 && b.y1 > y + .3) };
+const tmp = [], at = V(); export const room = (x, y, z) => { gatherBoxes(tmp, at.set(x, y, z), 3); return !tmp.some(b => b.x1 > x - 2.4 && b.x0 < x + 2.4 && b.z1 > z - 2.4 && b.z0 < z + 2.4 && b.y0 < y + 1.6 && b.y1 > y + .3) };
 export const mineHere = () => { const v = G.mine?.v; return v && vehicles.get(v.id) === v ? v : null };
 /* puts your car on the ground at x,y,z */
 export function bring(x, y, z, yaw) { const m = G.mine, old = mineHere(); if (old) { old.x = x; old.y = y; old.z = z; old.yaw = yaw; old.vx = old.vy = old.vz = 0; old.rest = false; return old } const v = spawnBike(x, y, z, yaw, m.col, m.type); v.fit = { ...m.fit }; if (m.nos) v.nos = m.nos; m.v = v; return v }
