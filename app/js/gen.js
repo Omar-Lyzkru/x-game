@@ -10,6 +10,7 @@ const ICO = (() => { // one icosphere, shared by leaves and boulders. few: a pla
   f = f.flatMap(([a, b, c]) => { const x = mid(a, b), y = mid(b, c), z = mid(c, a); return [[a, x, z], [b, y, x], [c, z, y], [x, y, z]] }); return { v, f, few };
 })();
 
+import { siteAt, glowAt, dealerAt } from './sites.js'; import * as wild from './wild.js';
 class Geo {
   constructor(X, Z) { this.X = X; this.Z = Z; this.p = []; this.n = []; this.c = []; this.u = []; this.l = [] }
   v(p, n, q, k, u, lay, a = 0, b = 0) { this.p.push(p[0] - this.X, p[1], p[2] - this.Z); this.n.push(n[0] * 127, n[1] * 127, n[2] * 127, 0); const s = Math.sqrt(k); this.c.push(min(255, q[0] * s * 255), min(255, q[1] * s * 255), min(255, q[2] * s * 255), 255); this.u.push(u[0], u[1]); this.l.push(lay, a * 255, b * 255, 0) }
@@ -53,7 +54,7 @@ const STOCK = {
 const PRODUCT = [0xd83848, 0xf0c040, 0x40a0d8, 0x58b860, 0xe8e4d8, 0xd070b0, 0xe88038];
 
 function chunk(cx, cz) {
-  const X = cx * CS, Z = cz * CS, g = new Geo(X, Z), dt = new Geo(X, Z), R = rng(floor(hash(cx, cz, 99) * 4294967296)), k = { cx, cz, box: [], pads: [], balls: [], cars: [], shops: [], lamps: [], halos: [], vents: [], seats: [], decks: [], cats: [], perch: [], wires: [], flock: [], shopQ: [], bare: [], h: null, city: isCity(cx, cz) };
+  const X = cx * CS, Z = cz * CS, g = new Geo(X, Z), dt = new Geo(X, Z), R = rng(floor(hash(cx, cz, 99) * 4294967296)), k = { cx, cz, box: [], pads: [], balls: [], cars: [], shops: [], lamps: [], halos: [], vents: [], seats: [], decks: [], cats: [], perch: [], wires: [], flock: [], shopQ: [], bare: [], plants: [], h: null, city: isCity(cx, cz) };
   const solid = (x0, y0, z0, x1, y1, z1, w) => { k.box.push({ x0, y0, z0, x1, y1, z1, w: w || null }) };
   const box = (x0, y0, z0, x1, y1, z1, c, l, o) => { g.box(x0, y0, z0, x1, y1, z1, c, l, o); solid(x0, y0, z0, x1, y1, z1) };
   const ramp = (x0, y0, z0, x1, y1, z1, ax, dir, c, l) => { g.wedge(x0, y0, z0, x1, y1, z1, ax, dir, c, l); solid(x0, y0, z0, x1, y1, z1, { ax, dir }) };
@@ -184,18 +185,19 @@ function chunk(cx, cz) {
     }
     for (let i = 0; i < 4; i++)if (R() < .6) car(R() < .32 ? 'bike' : R() < .3 ? 'van' : 'car', X + 4.4, 0, Z + 14 + i * 11, R() < .5 ? 0 : PI);
     for (const [lx, lz] of [[7, 20], [7, 46], [20, 7], [46, 7]]) { g.prism(X + lx, Z + lz, .1, .06, .2, 6, 7, 0x3c3c44, 0); solid(X + lx - .08, .2, Z + lz - .08, X + lx + .08, 6, Z + lz + .08); const dx = lx === 7 ? -1.8 : 0, dz = lz === 7 ? -1.8 : 0; g.box(X + lx + min(dx, -.05), 5.9, Z + lz + min(dz, -.05), X + lx + .05, 6, Z + lz + .05, 0x3c3c44, 0); g.box(X + lx + dx - .22, 5.76, Z + lz + dz - .22, X + lx + dx + .22, 5.9, Z + lz + dz + .22, 0xffe0a0, L.glow); lamp(X + lx + dx, 5.6, Z + lz + dz, 0xffaa58, 13, 2.4, 2.2) }
-    cityLife(); streetProps(); cityDecor(cx, cz, k, dt, solid, lamp);
+    if (k.life && dealerAt(cx, cz)) { const v = 13 + floor(hash(cx, cz, 342) * 2) * 26 + 3; k.deal = { id: 'd' + cx + '_' + cz, x: X + 32, y: .22, z: Z + v, box: { x: X + 32, y: .72, z: Z + v + 1.3 } }; box(X + 31.6, .22, Z + v + 1, X + 32.4, .72, Z + v + 1.6, 0x4a4458, L.plank); lamp(X + 32, 2.4, Z + v, 0xb060ff, 9, 2, 1.4) } cityLife(); streetProps(); cityDecor(cx, cz, k, dt, solid, lamp);
   } else {
     const n = CN + 1, m = n + 2, hh = new Float32Array(m * m); for (let j = 0; j < m; j++)for (let i = 0; i < m; i++)hh[j * m + i] = hAt(X + (i - 1) * CC, Z + (j - 1) * CC);
+    const site = siteAt(cx, cz); let level = 0; if (site) { let n0 = 0; for (let j = 4; j < 15; j++) for (let i = 4; i < 15; i++) { level += hh[j * m + i]; n0++ } level /= n0; for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) hh[j * m + i] = mix(level, hh[j * m + i], smooth(25, 31.5, max(abs((i - 1) * CC - 32), abs((j - 1) * CC - 32)))) } // a hidden place stands on level ground, and the edges of the tile stay as they are
     const h = k.h = new Float32Array(n * n), nor = [], mw = [], tint = [], autumn = smooth(.55, .68, noise(X / 330, Z / 330, 88));
     const pk = smooth(.42, .56, peakField(X + 32, Z + 32)), mt = pk > .5, leaf = autumn > .5 ? [0xd8742a, 0xc2472c, 0xe0a834] : [0x4f9a3a, 0x3c8238, 0x79b046];
     for (let j = 0; j < n; j++)for (let i = 0; i < n; i++) {
       const q = (j + 1) * m + i + 1, y = hh[q], dx = (hh[q + 1] - hh[q - 1]) / (2 * CC), dz = (hh[q + m] - hh[q - m]) / (2 * CC), l = hypot(dx, 1, dz); h[j * n + i] = y; nor.push([-dx / l, 1 / l, -dz / l]);
       const wx = X + i * CC, wz = Z + j * CC, z = noise(wx * .07, wz * .07, 5), up = 1 / l; mw.push([clamp((.86 - up) * 6 + .3 + (z - .5) * .5, 0, 1), clamp((y - 33 - z * 9) * .12, 0, 1) * smooth(.62, .74, up)]);
-      const a = smooth(.55, .68, noise(wx / 330, wz / 330, 88)), t = .82 + noise(wx * .11, wz * .11, 6) * .3; tint.push([[.52 + a * .16 + pk * .05, .69 - a * .06, .38 + pk * .04].map(v => v * t), t]);
+      const a = smooth(.55, .68, noise(wx / 330, wz / 330, 88)), t = .82 + noise(wx * .11, wz * .11, 6) * .3, gl = glowAt(wx, wz), G = [.36 + z * .1, .52, .62]; tint.push([[.52 + a * .16 + pk * .05, .69 - a * .06, .38 + pk * .04].map((v, i) => mix(v, G[i], gl) * t), t]);
     }
     const vt = (i, j) => { const q = j * n + i; g.v([X + i * CC, h[q], Z + j * CC], nor[q], tint[q][0], 1, [i, j], L.grass, mw[q][0], mw[q][1]) };
-    for (let j = 0; j < CN; j++)for (let i = 0; i < CN; i++) { vt(i, j); vt(i + 1, j + 1); vt(i + 1, j); vt(i, j); vt(i, j + 1); vt(i + 1, j + 1) }
+    for (let j = 0; j < CN; j++)for (let i = 0; i < CN; i++) { if (site?.kind === 'bunker' && i === 7 && j > 11 && j < 14) continue; /* the way down */ vt(i, j); vt(i + 1, j + 1); vt(i + 1, j); vt(i, j); vt(i, j + 1); vt(i + 1, j + 1) }
     const nn = [0, 1, 0], H = (x, z, nrm) => { const gx = clamp((x - X) / CC, 0, CN), gz = clamp((z - Z) / CC, 0, CN), i = min(CN - 1, floor(gx)), j = min(CN - 1, floor(gz)), u = gx - i, v = gz - j, q = (a, b) => h[(j + b) * n + i + a], a = q(0, 0), d = q(1, 1); let sx, sz; if (u >= v) { const b = q(1, 0); sx = b - a; sz = d - b } else { const e = q(0, 1); sx = d - e; sz = e - a } if (nrm) { const l = hypot(sx / CC, 1, sz / CC); nrm[0] = -sx / CC / l; nrm[1] = 1 / l; nrm[2] = -sz / CC / l } return a + sx * u + sz * v };
     // the road: a ribbon laid just over the flattened ground
     const kl = lane(Z + 32), rz = x => roadZ(x, kl); let onRoad = false; const RW = 4.2;
@@ -213,7 +215,9 @@ function chunk(cx, cz) {
     const spot = (m = 3) => [X + m + R() * (CS - 2 * m), Z + m + R() * (CS - 2 * m)];
     const rock = (x, z, s) => { const y = H(x, z), a = s * (.9 + R() * .5), b = s * (.9 + R() * .5), t = s * (.55 + R() * .5), sn = y > 34; g.blob(x, y, z, a, t * 1.5, 0x9a928c, L.rock, R, { rz: b, top: t, j: .16, cap: sn ? 0xf0f4fa : mt ? 0xb0aaa0 : 0x7fa050, capL: sn ? L.snow : mt ? L.rock : L.grass }); solid(x - a * .72, y - 1.5, z - b * .72, x + a * .72, y + t, z + b * .72) };
     const kick = (x, z) => { H(x, z, nn); const ax = abs(nn[2]) > abs(nn[0]) ? 1 : 0, dir = (ax ? nn[2] : nn[0]) > 0 ? 1 : -1, y = H(x, z), w = 2.5, l = 4, yo = ax ? H(x, z - dir * l) : H(x - dir * l, z), yy = min(yo, y) - .3; ramp(x - (ax ? w : l), yy, z - (ax ? l : w), x + (ax ? w : l), max(yo, y) + 2.4, z + (ax ? l : w), ax, dir, 0xc89058, L.plank) };
-    if (mt) {
+    const tufts = (n, c) => { for (let i = 0; i < n; i++) { const [x, z] = spot(.5); if (abs(z - roadZ(x, kl)) < 5) continue; const y = H(x, z) - .08, a = R() * PI, s = .5 + R() * .6, t = .5 + R() * .7, up = [0, 1, 0], N = [up, up, up]; for (let o = 0; o < 5; o++) { const w = a * 7 + o * 2.4, bx = x + cos(w) * s * .34, bz = z + sin(w) * s * .34, l = s * .28, k = t * (.62 + .38 * abs(sin(a * 9 + o * 1.9))), dx = cos(a + o) * .062, dz = sin(a + o) * .062; dt.tri([bx - dx, y, bz - dz], [bx + dx, y, bz + dz], [bx + cos(w) * l, y + k, bz + sin(w) * l], [0, 0], [1, 0], [.5, 1], c[o & 1], L.tuft, .72, .72, 1.1, N) } } }, grass = autumn > .5 ? [0xc8a850, 0xd8bc68] : [0x86b45a, 0xa0c468];
+    const glow = !mt && !site && glowAt(X + 32, Z + 32) > .5, kit = { X, Z, R, g, dt, k, H, spot, near0, tufts, grass, leaf, tree, rock, box, solid, ramp, lamp, ball, put };
+    if (site) { k.site = { ...site, y: level }; wild[site.kind](kit, k.site, level) } else if (glow) wild.mushroomForest(kit); else if (mt) {
       for (let i = 0; i < 13; i++) { const [x, z] = spot(2); H(x, z, nn); if (nn[1] > .72 && !near0(x, z)) pine(x, H(x, z), z, 1 + R() * 1.1) }
       for (let i = 0; i < 5; i++) { const [x, z] = spot(4); if (!near0(x, z)) rock(x, z, 1 + R() * 2.4) }
       if (R() < .5) { const [x, z] = spot(14), nP = 3 + floor(R() * 4); let a = R() * T, px = x, pz = z; const y0 = H(x, z); for (let i = 0; i < nP; i++) { const s = 2.2 + R() * 2, ph = y0 + 3 + i * 3 + R() * 2, yb = H(px, pz) - 3; if (ph > yb + 4 && !near0(px, pz)) { const wb = Array.from({ length: 11 }, () => .9 + R() * .24); g.prism(px, pz, s * 1.35, s * 1.1, yb, ph, 11, 0xa09488, L.rock, { cap: y0 > 30 ? 0xf2f6fc : 0x8cb058, capL: y0 > 30 ? L.snow : L.grass, wob: j => wb[j] }); solid(px - s * .82, yb, pz - s * .82, px + s * .82, ph, pz + s * .82); if (i === nP - 1) { ball(px, ph + 5, pz); if (R() < .6) pad(px, ph, pz, 28, 0xffc040) } } a += (R() - .5) * 1.6; px += cos(a) * 8; pz += sin(a) * 8 } }
@@ -231,11 +235,13 @@ function chunk(cx, cz) {
       for (let i = 0; i < 10; i++) { const [x, z] = spot(3); if (!near0(x, z) && big.every(b => hypot(b.x - x, b.z - z) > 8)) tree(x, H(x, z), z, 1.1 + R() * 1.1, leaf) }
       for (let i = 0; i < 4; i++) { const [x, z] = spot(4); if (!near0(x, z)) rock(x, z, 1 + R() * 1.7) }
       for (let i = 0; i < 3; i++)if (R() < .6) { const [x, z] = spot(3), y = H(x, z); if (!near0(x, z)) { g.prism(x, z, .45, .33, y - .4, y + 1.1, 8, 0xf0e4cc, 0, { cap: null }); g.prism(x, z, 1.7, 1.2, y + 1, y + 1.45, 14, 0xe84848, 0, { cap: null }); g.prism(x, z, 1.2, .5, y + 1.45, y + 1.7, 14, 0xe84848, 0, { lo: 1, cap: 0xffa090, capL: L.glow }); lamp(x, y + 2, z, 0xff8070, 6, 1, 1.8); k.pads.push({ x, y: y + 1.7, z, r: 1.7, v: 22 + R() * 6, c: 0xff70a0 }) } }
-      for (let i = 0; i < 150; i++) { const [x, z] = spot(.5); if (abs(z - roadZ(x, kl)) < 5) continue; const y = H(x, z) - .08, a = R() * PI, s = .5 + R() * .6, t = .5 + R() * .7, up = [0, 1, 0], N = [up, up, up], c = autumn > .5 ? [0xc8a850, 0xd8bc68] : [0x86b45a, 0xa0c468]; for (let o = 0; o < 5; o++) { const w = a * 7 + o * 2.4, bx = x + cos(w) * s * .34, bz = z + sin(w) * s * .34, l = s * .28, k = t * (.62 + .38 * abs(sin(a * 9 + o * 1.9))), dx = cos(a + o) * .062, dz = sin(a + o) * .062; dt.tri([bx - dx, y, bz - dz], [bx + dx, y, bz + dz], [bx + cos(w) * l, y + k, bz + sin(w) * l], [0, 0], [1, 0], [.5, 1], c[o & 1], L.tuft, .72, .72, 1.1, N) } }
+      tufts(150, grass);
       if (R() < .4) { const [x, z] = spot(8); if (!near0(x, z)) kick(x, z) } if (R() < .1) { const [x, z] = spot(10); if (!near0(x, z)) car('bike', x, H(x, z), z, R() * T) }
     }
-    if (stop) { const [x, y, z] = stop; cyc(x + 5.4, y, z - .5, PI / 2, 2); board(x + 13.4, y, z - .22, 0, 2, HC(4, 197)); } k.cars.forEach(style); wildProps(near0); wildDecor(cx, cz, k, dt, solid, H, near0, clear, mt, autumn > .5, x => roadZ(x, kl));
-    k.place = mt ? 'Mountains' : autumn > .5 ? 'Autumn woods' : 'Forest'; if (onRoad) k.road = true;
+    if (stop) { const [x, y, z] = stop; cyc(x + 5.4, y, z - .5, PI / 2, 2); board(x + 13.4, y, z - .22, 0, 2, HC(4, 197)); } k.cars.forEach(style); const keep = site ? (x, z) => near0(x, z) || max(abs(x - X - 32), abs(z - Z - 32)) < 27 : near0; wildProps(keep); wildDecor(cx, cz, k, dt, solid, H, keep, clear, mt, autumn > .5, x => roadZ(x, kl));
+    { // what grows wild and can be picked. Its own random numbers again
+      const Q = rng(floor(hash(cx, cz, 351) * 4294967296)), sow = (n, kind) => { for (let i = 0; i < n; i++) { const x0 = X + 6 + Q() * 52, z0 = Z + 6 + Q() * 52, m = kind === 'weed' ? 3 : 2 + floor(Q() * 3); for (let j = 0; j < m; j++) { const x = x0 + (Q() - .5) * 3, z = z0 + (Q() - .5) * 3; if (!keep(x, z) && !k.box.some(b => x > b.x0 - .4 && x < b.x1 + .4 && z > b.z0 - .4 && z < b.z1 + .4 && b.y0 < H(x, z) + 1)) k.plants.push({ x, y: H(x, z) - .03, z, kind, s: .8 + Q() * .5 }) } } }; if (glow) sow(5, 'shroom'); else if (!mt && !site) { if (Q() < .1) sow(2, 'weed'); if (Q() < .06) sow(1, 'shroom') } }
+    k.place = glow ? 'Mushroom forest' : mt ? 'Mountains' : autumn > .5 ? 'Autumn woods' : 'Forest'; if (onRoad) k.road = true;
   }
   k.place ??= 'City'; k.main = g.out(); k.detail = dt.out(); return k;
 }

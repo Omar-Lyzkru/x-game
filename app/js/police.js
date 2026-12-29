@@ -11,7 +11,7 @@ export const stars = () => floor(W.heat + 1e-6), hideLeft = () => max(0, PO.hide
 const target = () => P.ride || P.p, wrap = a => ((a + PI) % T + T) % T - PI, inCity = (x, z) => [-20, 20].some(a => [-20, 20].some(b => isCity(floor((x + a) / CS), floor((z + b) / CS)))), playerSpeed = () => hypot(P.v.x, P.v.z);
 
 /* ---------- crimes ---------- */
-const CRIME = { shot: [0, .05], till: [2, .1], clerk: [2, .2], vault: [3, .1], cash: [3, .15], officer: [2, .5], wreck: [3, .4], steal: [2, .4] }; // at least this many stars, and this much more
+const CRIME = { shot: [0, .05], till: [2, .1], clerk: [2, .2], vault: [3, .1], cash: [3, .15], officer: [2, .5], wreck: [3, .4], steal: [2, .4], deal: [1, .2] }; // at least this many stars, and this much more
 export function crime(kind, n = 0, f) {
   if (!opt.police || W.bust > 0) return; const was = stars();
   if (kind === 'shot') { // a few shots in town are fine, and so is shooting the ground to jump

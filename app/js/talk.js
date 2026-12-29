@@ -14,12 +14,16 @@ const LINES = {
   hurt: ['...', 'Why?', "I can't get up."],
   bump: ['Watch it.', 'Move.', 'Hands off.'],
   bank: ['Deposits only. Nobody makes withdrawals any more.', "Your money's safe here. That makes one of us.", 'Next.'], smokes: ["They'll kill you. That's nine dollars.", 'Same as yesterday?', "No matches. Company policy, since the fire."], threads: ['Black suits everybody, in the end.', 'The last owner only wore it once.', "Try it on. Mirror's broken."], arms: ["I don't ask. You don't tell.", 'All sales final. Very final.', "Everyone says it's for hunting."],
+  cartel: ["This is private land.", 'You took a wrong turn.', "Turn round. I'll say it once.", 'Nothing grows here. Leave.', "Nobody knows you're out here. Think about that."], cartelmad: ['Wrong field, friend.', "Don't let them reach the trees!", 'Nobody walks off with it.'], own: ['Good soil. Quiet neighbours.', 'It pays better than the plant did.', "Boss. It's drying. Give it time.", 'Nobody asks about the last owners.'],
+  clan: ["The mask stays on. It's the face that lies.", 'Sit. The fire knows you now.', 'They grow back overnight. We count them.', "Eat one, you'll hear them. Eat two, they'll hear you.", "We don't go near the metal door."], clanmad: ['The forest saw that.', 'Masks up!', 'Now you owe the ground.'],
+  dealer: ["Not so loud.", 'Quality goes one way, money the other.', 'I was a teacher once.', 'You never saw me. I never saw you.'], tipfarm: ["There's a farm in the woods. The owners don't like visitors.", 'Follow the smell. Mind the fence.'], tipcamp: ['The mask people. They trade. Be polite.', 'Look for smoke over the trees. Bring weed.'],
+  rumour: ["There's a door under the grass out there. Nobody opens it.", 'My uncle dug for the government. He pointed that way, once.', 'At night there is a light in the field. Low down. Blue.'], trip: ['Your eyes are enormous.', 'You keep looking behind me.', "Whatever it is you're seeing, it isn't there."],
   robbed: ["Take it. It isn't mine.", 'Just take it and go!', "Please. I only work here."],
   cop: ['Stop there!', "Don't make this longer.", 'On the ground!', 'I have a shift to finish.', "You can't run out of this town."], caught: ['Got you.', "It's over.", 'Shh. Hold still.'], lost: ["Where'd they go?", 'Check the alley.', "They'll turn up. They always do."]
 };
 const last = {}, said = [], box = document.getElementById('talk'), p = V(), q = V(), d = V(); export const talk = { heard: null, lines: LINES };
 /* o: a person. kind: which list. far: from how many metres it can be read */
-export function say(o, kind, far = 12) {
+export function say(o, kind, far = 12) { // hidden places have their own lists, below
   const L = LINES[kind]; if (!L || said.some(s => s.o === o && s.kind === kind)) return; hush(o); let i = floor(rnd(L.length)); if (i === last[kind]) i = (i + 1) % L.length; last[kind] = i; const el = document.createElement('div'); el.className = 'say'; el.append(document.createElement('span')); el.hidden = true; box.append(el);
   const s = { o, kind, text: L[i], el, t: 0, n: -1, far, life: 1.8 + L[i].length * .075, chk: 0, clear: true, w: 0, h: 0, dx: 0, dy: 0, show: 1, set: false }; said.push(s); if (said.length > 4) drop(said[0]); talk.heard?.({ id: `${kind}.${i}`, text: s.text, who: o }); return s.text
 }

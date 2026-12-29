@@ -4,7 +4,7 @@ import { T, sin, cos, abs, min, max, floor, hypot, sign, clamp, mix, exp, rnd, t
 import { G } from './state.js'; import { snd } from './audio.js'; import { fell } from './health.js'; import { part, puff } from './fx.js'; import * as skate from './skate.js';
 export const MV = { run: 10, knife: 11.5, accel: 85, friction: 8, gravity: 26, jump: 9.4, air: 9, steer: 3.6, airAccel: 26, hop: .45, soft: 34, slideBoost: 5, slideFric: .55, wallGrav: .16, wallRun: 13, kick: 9.5, step: .65, mantle: 1.35 };
 const R0 = .4, HT = 1.8, HS = 1, K = G.K;
-export const P = { p: V(), v: V(), yaw: 0, pitch: 0, ground: false, n: V(0, 1, 0), h: HT, slide: false, slideCD: 0, coyote: 0, buf: 0, jumps: 1, wall: null, wallT: 0, wallCD: 0, climb: 0, running: false, step: 0, air: 0, ride: null, board: null, boost: 0, spawn: V(), speed: MV.knife };
+export const P = { p: V(), v: V(), yaw: 0, pitch: 0, ground: false, n: V(0, 1, 0), h: HT, slide: false, slideCD: 0, coyote: 0, buf: 0, jumps: 1, wall: null, wallT: 0, wallCD: 0, climb: 0, running: false, step: 0, air: 0, ride: null, board: null, boost: 0, light: 1, spawn: V(), speed: MV.knife };
 export const feel = { land: 0, landV: 0, vault: 0, rp: 0, ry: 0, kick(p, y) { this.rp += p; this.ry += y } };
 export const near = [];
 export function respawn() { P.ride = null; P.board = null; P.p.copy(P.spawn); P.v.set(0, 0, 0); P.pitch = 0; P.wall = null }
@@ -57,7 +57,7 @@ export function sim(dt) {
   }
   if (!P.ground) {
     if (P.coyote > 0 && P.buf > 0) doJump('ground'); P.air += dt; // a jump pressed just after the edge still counts
-    P.wall = P.wallCD <= 0 ? wallNear() : null; P.running = false; let g = MV.gravity;
+    P.wall = P.wallCD <= 0 ? wallNear() : null; P.running = false; let g = MV.gravity * P.light;
     if (P.wall && f > 0) {
       const w = P.wall, into = -(fw.x * w.x + fw.z * w.z), d = v.x * w.x + v.z * w.z, along = hypot(v.x - w.x * d, v.z - w.z * d);
       if (into > .8 && P.climb > 0 && !bd) { P.climb -= dt; v.y = max(v.y, 8.2); v.x -= w.x * dt * 20; v.z -= w.z * dt * 20; P.running = 'up'; g = 0 }
