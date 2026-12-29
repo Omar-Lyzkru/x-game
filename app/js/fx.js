@@ -1,5 +1,5 @@
 // Particles, bullet marks, tracers, balloons, and loose things that fall and bounce.
-import { THREE, V, scene, cam, vmCam, uNight, chunks, ray, terrain } from './world.js';
+import { THREE, V, scene, cam, vmCam, uNight, under, chunks, ray, terrain } from './world.js';
 import { T, sin, cos, abs, min, max, rnd } from './util.js';
 import { snd } from './audio.js';
 const NP = 900; export const ps = []; const pg = new THREE.InstancedBufferGeometry(); { const q = new THREE.PlaneGeometry(1, 1); pg.index = q.index; pg.setAttribute('position', q.attributes.position); pg.setAttribute('uv', q.attributes.uv) }
@@ -22,9 +22,10 @@ export let things = [];
 export function drop(mesh, p, v, o = {}) { mesh.position.copy(p); scene.add(mesh); things.push({ m: mesh, v, w: V(rnd(-14, 14), rnd(-14, 14), rnd(-14, 14)), t: o.life || 4, bounce: o.bounce ?? 3, ...o }); if (things.length > 70) scene.remove(things.shift().m) }
 export function clearFx() { for (const t of things) scene.remove(t.m); things = []; hn = hi = 0; holes.count = 0; ps.length = 0 }
 const trG = new THREE.BoxGeometry(.035, .035, 1), tracers = [...Array(24)].map(() => { const m = new THREE.Mesh(trG, new THREE.MeshBasicMaterial({ color: 0xffe090, transparent: true, fog: false })); m.visible = false; scene.add(m); m.t = 0; return m }); let ti = 0;
-export function tracer(a, b) { const m = tracers[ti = (ti + 1) % 24], l = a.distanceTo(b); m.position.copy(a).lerp(b, .5); m.lookAt(b); m.scale.set(1, 1, l); m.t = .07; m.visible = true }
+export function tracer(a, b, c) { const m = tracers[ti = (ti + 1) % 24], l = a.distanceTo(b); m.position.copy(a).lerp(b, .5); m.lookAt(b); m.scale.set(1, 1, l); m.material.color.set(c || 0xffe090); m.t = .07; m.visible = true }
 /* a point in the hands' space, moved to where it appears to be in the world */
-export const toWorld = (o, v = V(), k = 1) => { o.localToWorld(v); const d = v.length(); v.project(vmCam); v.unproject(cam).sub(cam.position).normalize(); return v.multiplyScalar(d * k).add(cam.position) };
+export const proxy = { at: null }; // in third person your body says where the item is
+export const toWorld = (o, v = V(), k = 1) => { const b = proxy.at?.(o, v); if (b) return b; o.localToWorld(v); const d = v.length(); v.project(vmCam); v.unproject(cam).sub(cam.position).normalize(); return v.multiplyScalar(d * k).add(cam.position) };
 export function updateFx(dt, time) {
   for (let i = ps.length - 1; i >= 0; i--) { const q = ps[i]; q.t += dt; if (q.t >= q.life) { ps[i] = ps[ps.length - 1]; ps.pop(); continue } const d = Math.exp(-q.drag * dt); q.vx *= d; q.vy = q.vy * d - q.g * dt + q.up * dt; q.vz *= d; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.size += q.grow * dt; q.r += q.vr * dt }
   const N = uNight.value > .9 ? .6 : 1; let n = 0; for (const q of ps) { const f = q.t / q.life, m = q.k || q.add ? 1 : N; pa.a.setXYZW(n, q.x, q.y, q.z, q.size); pa.b.setXYZW(n, q.c[0] * m, q.c[1] * m, q.c[2] * m, q.al * (q.k ? 1 - f * f : min(1, f * 8) * (1 - f))); pa.c.setXYZ(n, q.r, q.k, q.add); n++ } pg.instanceCount = n; if (n) for (const k in pa) { pa[k].clearUpdateRanges(); pa[k].addUpdateRange(0, n * pa[k].itemSize); pa[k].needsUpdate = true }
@@ -38,9 +39,13 @@ export function updateFx(dt, time) {
   n = 0; for (const k of chunks.values()) { if (abs(k.cx * 64 + 32 - cam.position.x) > 200 || abs(k.cz * 64 + 32 - cam.position.z) > 200) continue; for (const b of k.balls) { if (b.dead || n >= NB) continue; dummy.position.set(b.x, b.y + sin(time * 1.3 + b.o) * .3, b.z); dummy.rotation.set(0, time + b.o, 0); dummy.scale.set(1, 1.22, 1); dummy.updateMatrix(); balls.setMatrixAt(n, dummy.matrix); balls.setColorAt(n, bc.set(b.c)); n++ } } balls.count = n; if (n) { balls.instanceMatrix.needsUpdate = true; balls.instanceColor.needsUpdate = true }
   for (const m of tracers) if (m.visible) { m.t -= dt; m.material.opacity = max(0, m.t / .07); if (m.t <= 0) m.visible = false }
 }
-/* steam from drains and noodle pots, fireflies in the woods at night */
-let vt = 0, fly = 0;
+/* steam from drains and noodle pots, leaves and scraps of paper on the wind, fireflies in the woods at night */
+let vt = 0, fly = 0, lt = 0, sp = 0, ft = 0;
 export function ambience(dt, p) {
+  if (under.k > .5) return; // nothing blows about underground
+  if ((lt -= dt) < 0) { lt = rnd(.25, .6); const k = chunks.get(Math.floor(p.x / 64) + ',' + Math.floor(p.z / 64)), a = rnd(T), d = rnd(3, 16), x = p.x + cos(a) * d, z = p.z + sin(a) * d; if (k) part(x, max(terrain(x, z), p.y - 2) + rnd(.6, 4.5), z, rnd(.5, 1.6), rnd(-.1, .3), rnd(-.3, .7), (k.city ? [0xf4ecd8, 0xc8b070, 0x9ab060, 0xf4ecd8] : [0x9cc060, 0xd8b458, 0xf0a8b8, 0xb8c868])[Math.floor(rnd(4))], rnd(.05, .1), rnd(3, 5), { k: 1, g: .32, drag: .12, vr: rnd(-3, 3) }) }
   const n = uNight.value; vt -= dt; if (vt < 0) { vt = .16; for (const k of chunks.values()) { if (abs(k.cx * 64 + 32 - p.x) > 80 || abs(k.cz * 64 + 32 - p.z) > 80) continue; for (const [x, y, z, s] of k.vents) if (Math.hypot(x - p.x, z - p.z) < 42) part(x + rnd(-.2, .2) * s, y, z + rnd(-.2, .2) * s, rnd(-.12, .2), rnd(.5, 1) * (.5 + s * .5), rnd(-.12, .12), 0xc4c8d4, .22 * s + .06, rnd(1.4, 2.6), { al: .13, grow: .55 * s + .1, drag: .3 }) } }
+  if ((sp -= dt) < 0) { sp = .07; const a = rnd(T), d = rnd(2, 24), x = p.x + cos(a) * d, z = p.z + sin(a) * d; if (chunks.get(Math.floor(x / 64) + ',' + Math.floor(z / 64))?.place === 'Mushroom forest') part(x, terrain(x, z) + rnd(.2, 6), z, rnd(-.3, .3), rnd(.1, .4), rnd(-.3, .3), [0x90fff0, 0xf0b0ff, 0xffb8d8][Math.floor(rnd(3))], rnd(.05, .1), rnd(3, 6), { add: 1, drag: .1, up: .02 }) } // spores
+  if ((ft -= dt) < 0) { ft = .05; for (const k of chunks.values()) for (const [x, y, z] of k.fires || []) { const d = Math.hypot(x - p.x, z - p.z); if (d < 70) part(x + rnd(-.4, .4), y, z + rnd(-.4, .4), rnd(-.3, .3), rnd(1, 2.6), rnd(-.3, .3), rnd() < .5 ? 0xffb040 : 0xff6a28, rnd(.06, .22), rnd(.4, 1), { add: 1, up: .6 }); if (rnd() < .12 && d < 260) part(x, y + 5, z, rnd(.2, .7), rnd(1.6, 2.4), rnd(-.2, .2), 0x8a8a94, 1.4, 9, { al: .3, grow: .7, drag: .05 }) } } // camp fires, with smoke you can see from afar
   if (n > .8) { const k = chunks.get(Math.floor(p.x / 64) + ',' + Math.floor(p.z / 64)); fly -= dt; if (k && !k.city && k.place !== 'Mountains' && fly < 0) { fly = .22; const a = rnd(T), d = rnd(4, 22), x = p.x + cos(a) * d, z = p.z + sin(a) * d; part(x, terrain(x, z) + rnd(.4, 2.4), z, rnd(-.5, .5), rnd(-.1, .3), rnd(-.5, .5), 0xd8ff6a, .11, rnd(2, 4), { add: 1, drag: .1, up: .03 }) } }
 }
