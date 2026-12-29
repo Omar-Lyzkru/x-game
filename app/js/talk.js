@@ -18,6 +18,7 @@ const LINES = {
   clan: ["The mask stays on. It's the face that lies.", 'Sit. The fire knows you now.', 'They grow back overnight. We count them.', "Eat one, you'll hear them. Eat two, they'll hear you.", "We don't go near the metal door."], clanmad: ['The forest saw that.', 'Masks up!', 'Now you owe the ground.'],
   dealer: ["Not so loud.", 'Quality goes one way, money the other.', 'I was a teacher once.', 'You never saw me. I never saw you.'], tipfarm: ["There's a farm in the woods. The owners don't like visitors.", 'Follow the smell. Mind the fence.'], tipcamp: ['The mask people. They trade. Be polite.', 'Look for smoke over the trees. Bring weed.'],
   rumour: ["There's a door under the grass out there. Nobody opens it.", 'My uncle dug for the government. He pointed that way, once.', 'At night there is a light in the field. Low down. Blue.'], trip: ['Your eyes are enormous.', 'You keep looking behind me.', "Whatever it is you're seeing, it isn't there."],
+  buyer: ['Back it up. Slower.', "That's a lot of green. I count fast.", 'Any trouble? Do not tell me.'],
   robbed: ["Take it. It isn't mine.", 'Just take it and go!', "Please. I only work here."],
   cop: ['Stop there!', "Don't make this longer.", 'On the ground!', 'I have a shift to finish.', "You can't run out of this town."], caught: ['Got you.', "It's over.", 'Shh. Hold still.'], lost: ["Where'd they go?", 'Check the alley.', "They'll turn up. They always do."]
 };

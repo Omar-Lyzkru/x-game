@@ -11,7 +11,7 @@ export const stars = () => floor(W.heat + 1e-6), hideLeft = () => max(0, PO.hide
 const target = () => P.ride || P.p, wrap = a => ((a + PI) % T + T) % T - PI, inCity = (x, z) => [-20, 20].some(a => [-20, 20].some(b => isCity(floor((x + a) / CS), floor((z + b) / CS)))), playerSpeed = () => hypot(P.v.x, P.v.z);
 
 /* ---------- crimes ---------- */
-const CRIME = { shot: [0, .05], till: [2, .1], clerk: [2, .2], vault: [3, .1], cash: [3, .15], officer: [2, .5], wreck: [3, .4], steal: [2, .4], deal: [1, .2] }; // at least this many stars, and this much more
+const CRIME = { shot: [0, .05], till: [2, .1], clerk: [2, .2], vault: [3, .1], cash: [3, .15], officer: [2, .5], wreck: [3, .4], steal: [2, .4], deal: [1, .2], haul: [2, .2] }; // at least this many stars, and this much more
 export function crime(kind, n = 0, f) {
   if (!opt.police || W.bust > 0) return; const was = stars();
   if (kind === 'shot') { // a few shots in town are fine, and so is shooting the ground to jump
@@ -70,20 +70,20 @@ function newUnit(v, o = {}) { const u = { v, crew: PO.crew[max(1, stars())], out
 const mkCar = (x, z, yaw) => { const v = { id: 'po' + made++, type: 'police', x, y: terrain(x, z), z, yaw, col: 0xe8eaf0, pitch: 0, roll: 0, vx: 0, vy: 0, vz: 0, s: 0, ground: true, rest: false }; setBox(v); vehicles.set(v.id, v); dyn.push(v.box); return v };
 const dropCar = v => { vehicles.delete(v.id); const i = dyn.indexOf(v.box); if (i >= 0) dyn.splice(i, 1) };
 const free = (x, z, r = 5) => { for (const v of vehicles.values()) if (abs(v.x - x) < r && abs(v.z - z) < r) return false; return true };
-const hidden = (x, z) => { const dx = x - cam.position.x, dz = z - cam.position.z, d = hypot(dx, dz), f = -dx * sin(P.yaw) - dz * cos(P.yaw); if (f < d * .25) return true; eye.set(x, terrain(x, z) + 1.4, z); dir.copy(cam.position).sub(eye).normalize(); return !!ray(eye, dir, d - 1) };
+export const hidden = (x, z) => { const dx = x - cam.position.x, dz = z - cam.position.z, d = hypot(dx, dz), f = -dx * sin(P.yaw) - dz * cos(P.yaw); if (f < d * .25) return true; eye.set(x, terrain(x, z) + 1.4, z); dir.copy(cam.position).sub(eye).normalize(); return !!ray(eye, dir, d - 1) };
 function send() {
   const n = stars(), t = target(); if (units.filter(u => !u.block).length >= PO.cars[n]) return; { const c = traffic.find(c => c.v.type === 'police' && hypot(c.v.x - t.x, c.v.z - t.z) < 130); if (c) { const v = release(c); newUnit(v); return } } // a patrol that happens to be close
   for (let k = 0; k < 14; k++) { const a = rnd(T), r = rnd(85, 165), x = t.x + cos(a) * r, z = t.z + sin(a) * r, s = street(x, z); let px, pz, yaw; if (s) { px = s.x; pz = s.z; const m = s.d === 1 ? 'x' : 'z', q = s[m] - (m === 'x' ? s.i : s.j) * CS; if (q < 10 || q > 54) continue; const e = t[m] > s[m] ? 1 : -1; yaw = s.d === 1 ? -e * PI / 2 : e > 0 ? PI : 0; if (!lean(s.i, s.j, s.d)) { if (s.d === 1) pz += e * 1.6; else px -= e * 1.6 } } else { px = x; pz = z; yaw = Math.atan2(x - t.x, z - t.z); if (!clearAt(px, pz)) continue }
     const d = hypot(px - t.x, pz - t.z); if (d < 70 || d > 190 || !chunks.has(key(floor(px / CS), floor(pz / CS))) || !free(px, pz) || !hidden(px, pz)) continue; const v = mkCar(px, pz, yaw), s0 = 12; v.vx = -sin(yaw) * s0; v.vz = -cos(yaw) * s0; newUnit(v); return }
 }
-const tmp = [], tp = V(); function clearAt(x, z) { gatherBoxes(tmp, tp.set(x, terrain(x, z), z), 3); return !tmp.some(b => b.x1 > x - 2.6 && b.x0 < x + 2.6 && b.z1 > z - 2.6 && b.z0 < z + 2.6) }
+const tmp = [], tp = V(); export function clearAt(x, z) { gatherBoxes(tmp, tp.set(x, terrain(x, z), z), 3); return !tmp.some(b => b.x1 > x - 2.6 && b.x0 < x + 2.6 && b.z1 > z - 2.6 && b.z0 < z + 2.6) }
 /* two cars across the street, a block or two ahead of you */
 function blockade() {
   const t = target(), h = abs(P.v.x) > abs(P.v.z), s = street(t.x, t.z); if (!s || s.gap > 7 || (s.d === 1) !== h) return; const e = sign(h ? P.v.x : P.v.z), d = h ? e > 0 ? 1 : 3 : e > 0 ? 2 : 0, m = h ? t.x : t.z; let i = h ? (e > 0 ? Math.ceil(m / CS) : floor(m / CS)) : s.i, j = h ? s.j : e > 0 ? Math.ceil(m / CS) : floor(m / CS); if (abs((h ? i : j) * CS - m) < 34) { i += D[d][0]; j += D[d][1] } if (!road(i, j, d) || !road(i, j, (d + 2) % 4)) return;
   const x = i * CS + D[d][0] * 11, z = j * CS + D[d][1] * 11, q = hypot(x - t.x, z - t.z); if (q < 55 || q > 175 || !chunks.has(key(floor(x / CS), floor(z / CS)))) return; const l = [-2.75, 2.75].map(o => [x + (h ? 0 : o), z + (h ? o : 0)]); if (l.some(([a, b]) => !free(a, b, 4.4))) return; W.block = 16; for (const [k, [a, b]] of l.entries()) newUnit(mkCar(a, b, (h ? 0 : PI / 2) + k * PI + rnd(-.12, .12)), { block: true, crew: 1 });
 }
 /* is there room for a car on this heading? Returns how far */
-function room(u, a, len) { const v = u.v, fx = -sin(a), fz = -cos(a); for (let q = 3; q <= len; q += 1.6) { const x = v.x + fx * q, z = v.z + fz * q; for (const b of u.near) if (x > b.x0 - 1.15 && x < b.x1 + 1.15 && z > b.z0 - 1.15 && z < b.z1 + 1.15 && topOf(b, x, z) > v.y + .72 && b.y0 < v.y + 1.4 && b !== v.box && b.veh !== P.ride) return q } return len + 1 }
+export function room(u, a, len) { const v = u.v, fx = -sin(a), fz = -cos(a); for (let q = 3; q <= len; q += 1.6) { const x = v.x + fx * q, z = v.z + fz * q; for (const b of u.near) if (x > b.x0 - 1.15 && x < b.x1 + 1.15 && z > b.z0 - 1.15 && z < b.z1 + 1.15 && topOf(b, x, z) > v.y + .72 && b.y0 < v.y + 1.4 && b !== v.box && b.veh !== P.ride) return q } return len + 1 }
 function steer(u, dt) {
   const v = u.v, A = v.ai, n = stars(), t = target(), d = hypot(t.x - v.x, t.z - v.z), sp = hypot(v.vx, v.vz), s = v.s || 0; A.hand = A.hold = false; A.f = A.r = 0; if (W.bust > 0) { A.hold = true; return } // they stop where they are while you are led away
   if (u.hp <= 0) { A.hold = true; if (Math.random() < dt * 14) part(v.x - sin(v.yaw) * 1.6, v.y + 1, v.z - cos(v.yaw) * 1.6, rnd(-.4, .4), rnd(1, 2.4), rnd(-.4, .4), 0x50505a, .3, 1.6, { al: .5, grow: 1.1 }); return }
