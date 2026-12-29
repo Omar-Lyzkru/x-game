@@ -39,9 +39,10 @@ export function updateFx(dt, time) {
   n = 0; for (const k of chunks.values()) { if (abs(k.cx * 64 + 32 - cam.position.x) > 200 || abs(k.cz * 64 + 32 - cam.position.z) > 200) continue; for (const b of k.balls) { if (b.dead || n >= NB) continue; dummy.position.set(b.x, b.y + sin(time * 1.3 + b.o) * .3, b.z); dummy.rotation.set(0, time + b.o, 0); dummy.scale.set(1, 1.22, 1); dummy.updateMatrix(); balls.setMatrixAt(n, dummy.matrix); balls.setColorAt(n, bc.set(b.c)); n++ } } balls.count = n; if (n) { balls.instanceMatrix.needsUpdate = true; balls.instanceColor.needsUpdate = true }
   for (const m of tracers) if (m.visible) { m.t -= dt; m.material.opacity = max(0, m.t / .07); if (m.t <= 0) m.visible = false }
 }
-/* steam from drains and noodle pots, fireflies in the woods at night */
-let vt = 0, fly = 0;
+/* steam from drains and noodle pots, leaves and scraps of paper on the wind, fireflies in the woods at night */
+let vt = 0, fly = 0, lt = 0;
 export function ambience(dt, p) {
+  if ((lt -= dt) < 0) { lt = rnd(.25, .6); const k = chunks.get(Math.floor(p.x / 64) + ',' + Math.floor(p.z / 64)), a = rnd(T), d = rnd(3, 16), x = p.x + cos(a) * d, z = p.z + sin(a) * d; if (k) part(x, max(terrain(x, z), p.y - 2) + rnd(.6, 4.5), z, rnd(.5, 1.6), rnd(-.1, .3), rnd(-.3, .7), (k.city ? [0xf4ecd8, 0xc8b070, 0x9ab060, 0xf4ecd8] : [0x9cc060, 0xd8b458, 0xf0a8b8, 0xb8c868])[Math.floor(rnd(4))], rnd(.05, .1), rnd(3, 5), { k: 1, g: .32, drag: .12, vr: rnd(-3, 3) }) }
   const n = uNight.value; vt -= dt; if (vt < 0) { vt = .16; for (const k of chunks.values()) { if (abs(k.cx * 64 + 32 - p.x) > 80 || abs(k.cz * 64 + 32 - p.z) > 80) continue; for (const [x, y, z, s] of k.vents) if (Math.hypot(x - p.x, z - p.z) < 42) part(x + rnd(-.2, .2) * s, y, z + rnd(-.2, .2) * s, rnd(-.12, .2), rnd(.5, 1) * (.5 + s * .5), rnd(-.12, .12), 0xc4c8d4, .22 * s + .06, rnd(1.4, 2.6), { al: .13, grow: .55 * s + .1, drag: .3 }) } }
   if (n > .8) { const k = chunks.get(Math.floor(p.x / 64) + ',' + Math.floor(p.z / 64)); fly -= dt; if (k && !k.city && k.place !== 'Mountains' && fly < 0) { fly = .22; const a = rnd(T), d = rnd(4, 22), x = p.x + cos(a) * d, z = p.z + sin(a) * d; part(x, terrain(x, z) + rnd(.4, 2.4), z, rnd(-.5, .5), rnd(-.1, .3), rnd(-.5, .5), 0xd8ff6a, .11, rnd(2, 4), { add: 1, drag: .1, up: .03 }) } }
 }

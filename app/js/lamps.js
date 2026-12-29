@@ -10,9 +10,9 @@ const put = (s, n, l, ox, oz, k = 1) => { const p = s.uLP.value, q = s.uLC.value
 const uniforms = 'uniform vec4 uLP[NL];uniform vec3 uLC[NL];uniform int uLN;uniform float uLamp,uWet;uniform vec3 uHaze;varying vec3 vLP,vLN,vLV;\n'.replaceAll('NL', NL);
 const sum = `float lhash(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5);}
 float lnoise(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(lhash(i),lhash(i+vec2(1,0)),f.x),mix(lhash(i+vec2(0,1)),lhash(i+vec2(1,1)),f.x),f.y);}
-vec3 lampLight(vec3 n){if(uLamp<.01)return vec3(0.);vec3 q=(floor(vLP*8.+.001)+.5)/8.,s=vec3(0.);for(int i=0;i<${NL};i++){if(i>=uLN)break;vec3 d=uLP[i].xyz-q;float l=length(d)+.01,a=max(1.-l/uLP[i].w,0.);s+=uLC[i]*a*a*min(.35+l*.22,1.)*(max(dot(n,d)/l,0.)*.85+.15);}return s*uLamp;}
+vec3 lampLight(vec3 n){if(uLamp<.01)return vec3(0.);vec3 q=vLP,s=vec3(0.);for(int i=0;i<${NL};i++){if(i>=uLN)break;vec3 d=uLP[i].xyz-q;float l=length(d)+.01,a=max(1.-l/uLP[i].w,0.);s+=uLC[i]*a*a*min(.35+l*.22,1.)*(max(dot(n,d)/l,0.)*.85+.15);}return s*uLamp;}
 /* damp ground: long smeared reflections, broken up by puddles */
-vec3 lampShine(float wet){if(wet<.02||uLamp<.01)return vec3(0.);vec3 v=normalize(vLV);vec2 t=floor(vLP.xz*10.);vec3 h=vec3(-v.x,v.y,-v.z);h.xz+=(vec2(lhash(t),lhash(t+7.))-.5)*.07;vec2 hn=normalize(h.xz+1e-4);vec3 s=uHaze*.35;
+vec3 lampShine(float wet){if(wet<.02||uLamp<.01)return vec3(0.);vec3 v=normalize(vLV);vec2 t=floor(vLP.xz*3.);vec3 h=vec3(-v.x,v.y,-v.z);h.xz+=(vec2(lhash(t),lhash(t+7.))-.5)*.03;vec2 hn=normalize(h.xz+1e-4);vec3 s=uHaze*.35;
 for(int i=0;i<${NL};i++){if(i>=uLN)break;vec3 d=uLP[i].xyz-vLP;float l=length(d);float z=max(dot(hn,normalize(d.xz+1e-4)),0.);z*=z;z*=z;z*=z;z*=z;z*=z;s+=uLC[i]*z*z*z*exp(-abs(h.y-d.y/l)*4.5)*max(1.-l/(uLP[i].w*3.),0.);}
 float f=1.-abs(v.y);return s*wet*(.12+.88*f*f)*uLamp;}
 `;
@@ -41,7 +41,7 @@ export function gather(k, at) {
 const MAXH = 900, hg = new THREE.BufferGeometry(), hp = new THREE.BufferAttribute(new Float32Array(MAXH * 3), 3), hc = new THREE.BufferAttribute(new Float32Array(MAXH * 4), 4); hg.setAttribute('position', hp); hg.setAttribute('glow', hc);
 export const halos = new THREE.Points(hg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uLamp, h: { value: 420 }, far: { value: 200 } },
   vertexShader: 'attribute vec4 glow;uniform float h,far;varying vec3 c;void main(){vec4 m=modelViewMatrix*vec4(position,1.);float d=-m.z;m.z+=min(.5,d*.2);gl_Position=projectionMatrix*m;gl_PointSize=clamp(glow.w*h*projectionMatrix[1][1]*.5/max(d,.3),2.,h*.3);c=glow.rgb*clamp(1.-d/far,0.,1.)*smoothstep(.4,2.5,d);}',
-  fragmentShader: 'uniform float uLamp;varying vec3 c;void main(){float d=max(1.-length(gl_PointCoord-.5)*2.,0.);d=floor(d*7.+.5)/7.;gl_FragColor=vec4(c*d*d*uLamp*.42,1.);}' })); halos.frustumCulled = false; halos.renderOrder = 4;
+  fragmentShader: 'uniform float uLamp;varying vec3 c;void main(){float d=max(1.-length(gl_PointCoord-.5)*2.,0.);gl_FragColor=vec4(c*d*d*uLamp*.42,1.);}' })); halos.frustumCulled = false; halos.renderOrder = 4;
 export function placeHalos(chunks, cx, cz) {
   const l = []; for (const k of chunks.values()) { const d = max(abs(k.cx - cx), abs(k.cz - cz)); if (d <= 3) for (const q of k.halos) if (d <= 1 || q.s > .4) l.push([d, q, k]) } l.sort((a, b) => a[0] - b[0]);
   const ox = cx * CS, oz = cz * CS; halos.position.set(ox, 0, oz); halos.updateMatrixWorld(); let n = 0; for (const [, q] of l) { if (n >= MAXH) break; const c = col(q.c); hp.setXYZ(n, q.x - ox, q.y, q.z - oz); hc.setXYZW(n, c.r, c.g, c.b, q.s); n++ } hg.setDrawRange(0, n); hp.needsUpdate = hc.needsUpdate = true;

@@ -4,7 +4,7 @@ const TONE = { skin: ['vec3(.48,.29,.29)', 'vec3(.72,.56,.54)', 'vec3(.92,.87,.8
 const OUT = 'vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + reflectedLight.directSpecular + reflectedLight.indirectSpecular + totalEmissiveRadiance;';
 export function ink(m, tone = 'metal', o = {}) {
   const [a, b, c, d] = TONE[tone], old = m.onBeforeCompile; m.onBeforeCompile = (s, r) => {
-    old?.call(m, s, r);
+    old?.call(m, s, r); s.fragmentShader = '#define NOCEL\n' + s.fragmentShader;
     if (o.ao === 1) { s.vertexShader = s.vertexShader.replace('void main() {', 'attribute float ao;varying float vAo;void main() { vAo = ao;'); s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vAo;void main() {') }
     s.fragmentShader = s.fragmentShader.replace(OUT, `
       vec3 inkD = max(diffuseColor.rgb, vec3(.004)), inkE = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / inkD; float inkL = max(inkE.r, max(inkE.g, inkE.b)), inkM = 1e-3;

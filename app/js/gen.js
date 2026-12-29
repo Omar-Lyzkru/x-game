@@ -1,13 +1,13 @@
 // World worker: turns a chunk coordinate into geometry, colliders and things to interact with.
-import { T, PI, sin, cos, abs, min, max, floor, hypot, clamp, mix, rng, pick, hash, noise, smooth, setSeed, hAt, isCity, peakField, roadZ, lane, stopX, STOP, CS, CN, CC, L, SHOPS } from './util.js';
+import { T, PI, sin, cos, abs, min, max, floor, hypot, clamp, mix, rng, pick, hash, noise, smooth, setSeed, hAt, isCity, peakField, roadZ, lane, stopX, STOP, CS, CN, CC, L, SHOPS } from './util.js'; import { cityDecor, shopDecor, wildDecor } from './decor.js';
 
 const colC = new Map();
 const lin = h => { let c = colC.get(h); if (!c) { c = [16, 8, 0].map(s => { const v = (h >> s & 255) / 255; return Math.pow(v, 1.1) }); colC.set(h, c) } return c }; // stored as sqrt(linear)
-const ICO = (() => { // one icosphere, shared by leaves and boulders
+const ICO = (() => { // one icosphere, shared by leaves and boulders. few: a plain one with 20 sides for small things
   const g = (1 + Math.sqrt(5)) / 2, n = hypot(1, g); let v = [[-1, g, 0], [1, g, 0], [-1, -g, 0], [1, -g, 0], [0, -1, g], [0, 1, g], [0, -1, -g], [0, 1, -g], [g, 0, -1], [g, 0, 1], [-g, 0, -1], [-g, 0, 1]].map(p => p.map(q => q / n));
   let f = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
-  const m = {}, mid = (a, b) => { const k = min(a, b) + '_' + max(a, b); if (m[k] === undefined) { const p = v[a].map((q, i) => q + v[b][i]), l = hypot(...p); m[k] = v.length; v.push(p.map(q => q / l)) } return m[k] };
-  f = f.flatMap(([a, b, c]) => { const x = mid(a, b), y = mid(b, c), z = mid(c, a); return [[a, x, z], [b, y, x], [c, z, y], [x, y, z]] }); return { v, f };
+  const few = { v: v.slice(), f }, m = {}, mid = (a, b) => { const k = min(a, b) + '_' + max(a, b); if (m[k] === undefined) { const p = v[a].map((q, i) => q + v[b][i]), l = hypot(...p); m[k] = v.length; v.push(p.map(q => q / l)) } return m[k] };
+  f = f.flatMap(([a, b, c]) => { const x = mid(a, b), y = mid(b, c), z = mid(c, a); return [[a, x, z], [b, y, x], [c, z, y], [x, y, z]] }); return { v, f, few };
 })();
 
 class Geo {
@@ -19,9 +19,9 @@ class Geo {
   }
   quad(a, b, c, d, w, h, col, lay, lo = 1, hi = 1, s = .25, N) { w *= s; h *= s; this.tri(a, b, c, [0, 0], [w, 0], [w, h], col, lay, lo, lo, hi, N && [N[0], N[1], N[2]]); this.tri(a, c, d, [0, 0], [w, h], [0, h], col, lay, lo, hi, hi, N && [N[0], N[2], N[3]]) }
   box(x0, y0, z0, x1, y1, z1, col, lay = 0, o = {}) {
-    const w = x1 - x0, h = y1 - y0, d = z1 - z0, lo = o.ao ?? .72, tc = o.top ?? col, tl = o.topL ?? (lay === L.window || lay === L.glass ? L.roof : lay), s = o.s ?? .25;
-    this.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], w, h, col, lay, lo, 1, s); this.quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], w, h, col, lay, lo, 1, s);
-    this.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], d, h, col, lay, lo, 1, s); this.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], d, h, col, lay, lo, 1, s);
+    const w = x1 - x0, h = y1 - y0, d = z1 - z0, lo = o.ao ?? .72, tc = o.top ?? col, tl = o.topL ?? (lay === L.window || lay === L.glass ? L.roof : lay), s = o.s ?? .25, b = o.back; // back: the side against a wall, left out
+    if (b !== 'z1') this.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], w, h, col, lay, lo, 1, s); if (b !== 'z0') this.quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], w, h, col, lay, lo, 1, s);
+    if (b !== 'x1') this.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], d, h, col, lay, lo, 1, s); if (b !== 'x0') this.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], d, h, col, lay, lo, 1, s);
     this.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], w, d, tc, tl, 1, 1, s); if (o.bot !== false) this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], w, d, col, lay === L.window ? L.concrete : lay, .6, .6, s);
   }
   prism(x, z, r0, r1, y0, y1, n, col, lay, o = {}) { // round, smooth-shaded post or cone
@@ -34,8 +34,8 @@ class Geo {
     }
   }
   blob(x, y, z, rx, ry, col, lay, R, o = {}) { // lumpy smooth ellipsoid: foliage and boulders
-    const j = [], q = [], rz = o.rz ?? rx; for (const v of ICO.v) { const k = 1 - (o.j ?? .2) + R() * (o.j ?? .2) * 2; let py = v[1] * ry * k; if (o.top !== undefined) py = min(py, o.top); j.push([x + v[0] * rx * k, y + py, z + v[2] * rz * k]); const n = [v[0] / rx, v[1] / ry, v[2] / rz], m = hypot(...n); q.push(n.map(t => t / m)) }
-    for (const [a, b, c] of ICO.f) { const s = i => .6 + .4 * (ICO.v[i][1] * .5 + .5), u = i => [ICO.v[i][0] * rx * .3 + ICO.v[i][1] * .2, ICO.v[i][2] * rz * .3 + ICO.v[i][1] * ry * .3], up = o.top !== undefined && j[a][1] > y + o.top - .01 && j[b][1] > y + o.top - .01 && j[c][1] > y + o.top - .01; this.tri(j[a], j[b], j[c], u(a), u(b), u(c), up && o.cap ? o.cap : col, up && o.capL !== undefined ? o.capL : lay, s(a), s(b), s(c), up ? null : [q[a], q[b], q[c]]) }
+    const I = o.few ? ICO.few : ICO, j = [], q = [], rz = o.rz ?? rx; for (const v of I.v) { const k = 1 - (o.j ?? .2) + R() * (o.j ?? .2) * 2; let py = v[1] * ry * k; if (o.top !== undefined) py = min(py, o.top); j.push([x + v[0] * rx * k, y + py, z + v[2] * rz * k]); const n = [v[0] / rx, v[1] / ry, v[2] / rz], m = hypot(...n); q.push(n.map(t => t / m)) }
+    for (const [a, b, c] of I.f) { const s = i => .6 + .4 * (I.v[i][1] * .5 + .5), u = i => [I.v[i][0] * rx * .3 + I.v[i][1] * .2, I.v[i][2] * rz * .3 + I.v[i][1] * ry * .3], up = o.top !== undefined && j[a][1] > y + o.top - .01 && j[b][1] > y + o.top - .01 && j[c][1] > y + o.top - .01; this.tri(j[a], j[b], j[c], u(a), u(b), u(c), up && o.cap ? o.cap : col, up && o.capL !== undefined ? o.capL : lay, s(a), s(b), s(c), up ? null : [q[a], q[b], q[c]]) }
   }
   wedge(x0, y0, z0, x1, y1, z1, ax, dir, col, lay) {
     const h = (x, z) => { let t = ax ? (z - z0) / (z1 - z0) : (x - x0) / (x1 - x0); if (dir < 0) t = 1 - t; return mix(y0, y1, t) }, a = [x0, h(x0, z0), z0], b = [x1, h(x1, z0), z0], c = [x1, h(x1, z1), z1], d = [x0, h(x0, z1), z1], A = [x0, y0, z0], B = [x1, y0, z0], C = [x1, y0, z1], D = [x0, y0, z1], w = x1 - x0, q = z1 - z0, H = y1 - y0;
@@ -53,7 +53,7 @@ const STOCK = {
 const PRODUCT = [0xd83848, 0xf0c040, 0x40a0d8, 0x58b860, 0xe8e4d8, 0xd070b0, 0xe88038];
 
 function chunk(cx, cz) {
-  const X = cx * CS, Z = cz * CS, g = new Geo(X, Z), dt = new Geo(X, Z), R = rng(floor(hash(cx, cz, 99) * 4294967296)), k = { cx, cz, box: [], pads: [], balls: [], cars: [], shops: [], lamps: [], halos: [], vents: [], seats: [], decks: [], h: null, city: isCity(cx, cz) };
+  const X = cx * CS, Z = cz * CS, g = new Geo(X, Z), dt = new Geo(X, Z), R = rng(floor(hash(cx, cz, 99) * 4294967296)), k = { cx, cz, box: [], pads: [], balls: [], cars: [], shops: [], lamps: [], halos: [], vents: [], seats: [], decks: [], cats: [], perch: [], wires: [], flock: [], shopQ: [], bare: [], h: null, city: isCity(cx, cz) };
   const solid = (x0, y0, z0, x1, y1, z1, w) => { k.box.push({ x0, y0, z0, x1, y1, z1, w: w || null }) };
   const box = (x0, y0, z0, x1, y1, z1, c, l, o) => { g.box(x0, y0, z0, x1, y1, z1, c, l, o); solid(x0, y0, z0, x1, y1, z1) };
   const ramp = (x0, y0, z0, x1, y1, z1, ax, dir, c, l) => { g.wedge(x0, y0, z0, x1, y1, z1, ax, dir, c, l); solid(x0, y0, z0, x1, y1, z1, { ax, dir }) };
@@ -95,7 +95,7 @@ function chunk(cx, cz) {
       for (const v0 of [.4, W - 1]) for (let t = 0; t < 3; t++) { const yy = y + .3 + t * .8; G(D * .3, yy, v0, D * .68, yy + .06, v0 + .6, 0x54463c, L.plank); for (let u = D * .3 + .1; u < D * .68 - .3; u += .42) if (R() < .85) D_(u, yy + .06, v0 + .1, u + .22 + R() * .14, yy + .2 + R() * .35, v0 + .5, pick(R, PRODUCT), 0) }
       solid(...(() => { const a = at(D * .3, .4), b = at(D * .68, 1); return [min(a[0], b[0]), y, min(a[1], b[1]), max(a[0], b[0]), y + 2.2, max(a[1], b[1])] })()); solid(...(() => { const a = at(D * .3, W - 1), b = at(D * .68, W - .4); return [min(a[0], b[0]), y, min(a[1], b[1]), max(a[0], b[0]), y + 2.2, max(a[1], b[1])] })());
     }
-    k.shops.push(s);
+    shopDecor(type, k, dt, solid, P2, D, W, y, H, hash(cx * 3 + k.shops.length, cz, 217)); k.shops.push(s);
   };
 
   /* street life. Its own random numbers, so adding things here never changes the layout of a seed */
@@ -161,7 +161,7 @@ function chunk(cx, cz) {
     } else {
       const hs = k.life = [], WC = [0xd8b898, 0xc07860, 0xa8a8b0, 0xe0d0b0, 0x8898a8, 0xb86850, 0x98a890, 0xd0909a], s0 = floor(R() * 4), s1 = R() < .6 ? (s0 + 1 + floor(R() * 3)) % 4 : -1, base = ((cx + cz * 2) % 4 + 4) % 4;
       for (let q = 0; q < 4; q++) {
-        const x0 = X + 8 + (q & 1) * 26, z0 = Z + 8 + (q >> 1) * 26, w = 22, h = 4 * (2 + floor((R() * .75 + .25) * 13 * down)), c = pick(R, WC), l = R() < .22 ? L.glass : R() < .3 ? L.brick : L.window, isShop = q === s0 || q === s1; hs.push(h);
+        const x0 = X + 8 + (q & 1) * 26, z0 = Z + 8 + (q >> 1) * 26, w = 22, h = 4 * (2 + floor((R() * .75 + .25) * 13 * down)), c = pick(R, WC), l = R() < .22 ? L.glass : R() < .3 ? L.brick : L.window, isShop = q === s0 || q === s1; hs.push(h); if (isShop) k.shopQ.push(q); if (l === L.brick) k.bare.push(q);
         if (isShop) { const H = 4.6; shop(SHOPS[(base + (q === s0 ? 0 : 2)) % 4], q & 1 ? (u, v) => [x0 + w - u, z0 + w - v] : (u, v) => [x0 + u, z0 + v], .22, w, w, H, c); box(x0, H, z0, x0 + w, h, z0 + w, c, l, { top: 0x77757c, topL: L.roof, ao: .9 }) }
         else { box(x0, .2, z0, x0 + w, h, z0 + w, c, l, { top: 0x77757c, topL: L.roof, bot: false }); g.box(x0 - .25, 3.6, z0 - .25, x0 + w + .25, 4, z0 + w + .25, 0xc8c0b4, L.concrete); const sx = q & 1 ? x0 + w : x0 - .06, dz = z0 + 6 + R() * 8; g.box(sx, .22, dz, sx + .06, 2.6, dz + 1.3, 0x5a3c30, L.plank); { const o = q & 1 ? .35 : -.35; g.box(sx + o - .12, 2.85, dz + .5, sx + o + .12, 3.05, dz + .8, 0xffd890, L.glow); lamp(sx + o * 2, 2.7, dz + .65, 0xffb468, 5.5, 1.5, .9) } if (R() < .7) { const ax = x0 + 3 + R() * 10; box(ax, 2.9, z0 - 1.6, ax + 6, 3.15, z0, pick(R, [0xc8202f, 0x2060a8, 0xe0a030, 0x208868]), L.plank) } }
         g.box(x0 - .3, h - .5, z0 - .3, x0 + w + .3, h - .1, z0 + w + .3, 0xb8b0a4, L.concrete);
@@ -183,7 +183,7 @@ function chunk(cx, cz) {
     }
     for (let i = 0; i < 4; i++)if (R() < .6) car(R() < .32 ? 'bike' : R() < .3 ? 'van' : 'car', X + 4.4, 0, Z + 14 + i * 11, R() < .5 ? 0 : PI);
     for (const [lx, lz] of [[7, 20], [7, 46], [20, 7], [46, 7]]) { g.prism(X + lx, Z + lz, .1, .06, .2, 6, 7, 0x3c3c44, 0); solid(X + lx - .08, .2, Z + lz - .08, X + lx + .08, 6, Z + lz + .08); const dx = lx === 7 ? -1.8 : 0, dz = lz === 7 ? -1.8 : 0; g.box(X + lx + min(dx, -.05), 5.9, Z + lz + min(dz, -.05), X + lx + .05, 6, Z + lz + .05, 0x3c3c44, 0); g.box(X + lx + dx - .22, 5.76, Z + lz + dz - .22, X + lx + dx + .22, 5.9, Z + lz + dz + .22, 0xffe0a0, L.glow); lamp(X + lx + dx, 5.6, Z + lz + dz, 0xffaa58, 13, 2.4, 2.2) }
-    cityLife(); streetProps();
+    cityLife(); streetProps(); cityDecor(cx, cz, k, dt, solid, lamp);
   } else {
     const n = CN + 1, m = n + 2, hh = new Float32Array(m * m); for (let j = 0; j < m; j++)for (let i = 0; i < m; i++)hh[j * m + i] = hAt(X + (i - 1) * CC, Z + (j - 1) * CC);
     const h = k.h = new Float32Array(n * n), nor = [], mw = [], tint = [], autumn = smooth(.55, .68, noise(X / 330, Z / 330, 88));
@@ -230,10 +230,10 @@ function chunk(cx, cz) {
       for (let i = 0; i < 10; i++) { const [x, z] = spot(3); if (!near0(x, z) && big.every(b => hypot(b.x - x, b.z - z) > 8)) tree(x, H(x, z), z, 1.1 + R() * 1.1, leaf) }
       for (let i = 0; i < 4; i++) { const [x, z] = spot(4); if (!near0(x, z)) rock(x, z, 1 + R() * 1.7) }
       for (let i = 0; i < 3; i++)if (R() < .6) { const [x, z] = spot(3), y = H(x, z); if (!near0(x, z)) { g.prism(x, z, .45, .33, y - .4, y + 1.1, 8, 0xf0e4cc, 0, { cap: null }); g.prism(x, z, 1.7, 1.2, y + 1, y + 1.45, 14, 0xe84848, 0, { cap: null }); g.prism(x, z, 1.2, .5, y + 1.45, y + 1.7, 14, 0xe84848, 0, { lo: 1, cap: 0xffa090, capL: L.glow }); lamp(x, y + 2, z, 0xff8070, 6, 1, 1.8); k.pads.push({ x, y: y + 1.7, z, r: 1.7, v: 22 + R() * 6, c: 0xff70a0 }) } }
-      for (let i = 0; i < 150; i++) { const [x, z] = spot(.5); if (abs(z - roadZ(x, kl)) < 5) continue; const y = H(x, z) - .08, a = R() * PI, s = .5 + R() * .6, t = .5 + R() * .7, up = [0, 1, 0], N = [up, up, up], c = autumn > .5 ? 0xb09a50 : 0x90b060; for (const o of [0, 1.57]) { const dx = cos(a + o) * s, dz = sin(a + o) * s, A = [x - dx, y, z - dz], B = [x + dx, y, z + dz], C = [x + dx, y + t, z + dz], D = [x - dx, y + t, z - dz]; dt.tri(A, B, C, [0, 0], [1, 0], [1, 1], c, L.tuft, .8, .8, 1.1, N); dt.tri(A, C, D, [0, 0], [1, 1], [0, 1], c, L.tuft, .8, 1.1, 1.1, N) } }
+      for (let i = 0; i < 150; i++) { const [x, z] = spot(.5); if (abs(z - roadZ(x, kl)) < 5) continue; const y = H(x, z) - .08, a = R() * PI, s = .5 + R() * .6, t = .5 + R() * .7, up = [0, 1, 0], N = [up, up, up], c = autumn > .5 ? [0xc8a850, 0xd8bc68] : [0x86b45a, 0xa0c468]; for (let o = 0; o < 5; o++) { const w = a * 7 + o * 2.4, bx = x + cos(w) * s * .34, bz = z + sin(w) * s * .34, l = s * .28, k = t * (.62 + .38 * abs(sin(a * 9 + o * 1.9))), dx = cos(a + o) * .062, dz = sin(a + o) * .062; dt.tri([bx - dx, y, bz - dz], [bx + dx, y, bz + dz], [bx + cos(w) * l, y + k, bz + sin(w) * l], [0, 0], [1, 0], [.5, 1], c[o & 1], L.tuft, .72, .72, 1.1, N) } }
       if (R() < .4) { const [x, z] = spot(8); if (!near0(x, z)) kick(x, z) } if (R() < .1) { const [x, z] = spot(10); if (!near0(x, z)) car('bike', x, H(x, z), z, R() * T) }
     }
-    if (stop) { const [x, y, z] = stop; cyc(x + 5.4, y, z - .5, PI / 2, 2); board(x + 13.4, y, z - .22, 0, 2, HC(4, 197)); } k.cars.forEach(style); wildProps(near0);
+    if (stop) { const [x, y, z] = stop; cyc(x + 5.4, y, z - .5, PI / 2, 2); board(x + 13.4, y, z - .22, 0, 2, HC(4, 197)); } k.cars.forEach(style); wildProps(near0); wildDecor(cx, cz, k, dt, solid, H, near0, clear, mt, autumn > .5, x => roadZ(x, kl));
     k.place = mt ? 'Mountains' : autumn > .5 ? 'Autumn woods' : 'Forest'; if (onRoad) k.road = true;
   }
   k.place ??= 'City'; k.main = g.out(); k.detail = dt.out(); return k;
