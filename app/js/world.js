@@ -26,7 +26,7 @@ void main(){vec2 d=u-.5;vec3 c=texture2D(t,u).rgb;vec2 px=1./res;
 if(u.x>pane.x&&u.x<pane.z&&u.y>pane.y&&u.y<pane.w){vec2 q=(floor(u*res*.5)*2.+1.)*px;c*=0.;for(int i=0;i<9;i++)c+=min(texture2D(t,q+vec2(i%3-1,i/3-1)*3.*px).rgb,1.)*(i==4?.2:.1);}
 vec3 hl=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(i<2?2.5:-2.5,(i&1)==0?2.5:-2.5)*px;hl+=max(texture2D(t,u+o).rgb-.85,0.);}for(int i=0;i<4;i++){vec2 o=vec2(i<2?0.:i==2?6.:-6.,i==0?6.:i==1?-6.:0.)*px;hl+=max(texture2D(t,u+o).rgb-.8,0.)*.7*glow;}c+=hl*.16;
 float ang=floor(atan(d.y,d.x)*26.);float n=fract(sin(ang*91.7+floor(time*14.)*7.3)*4375.5);c+=rush*smoothstep(.36,.75,length(d))*step(.86,n)*.35;
-c=pow(clamp(c,0.,1.),vec3(1./2.2));c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.1);c=mix(c,c*vec3(1.05,1.,.93),.6);c*=1.-dot(d,d)*.42;c+=tint*vec3(.25,.02,.02);
+c=pow(clamp(c,0.,1.),vec3(1./2.2));c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.84);c=mix(c,c*vec3(1.02,1.,.95),.6);c*=1.-dot(d,d)*.42;c+=tint*vec3(.25,.02,.02);
 c=floor(c*31.+b4(u*res)*.9)/31.;gl_FragColor=vec4(c,1.);}` });
 const postScene = new THREE.Scene(), postCam = new THREE.Camera(), pq = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post); pq.frustumCulled = false; postScene.add(pq);
 export function resize() { const w = innerWidth || 1, h = innerHeight || 1, rh = min(opt.res, h), rw = max(2, Math.round(rh * w / h)); renderer.setPixelRatio(min(devicePixelRatio, 2)); renderer.setSize(w, h, false); rt.setSize(rw, rh); post.uniforms.res.value.set(rw, rh); lamps.halos.material.uniforms.h.value = rh; cam.aspect = vmCam.aspect = w / h; vmCam.updateProjectionMatrix() }
@@ -80,14 +80,14 @@ export const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 24, 16), new TH
   vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader: `varying vec3 p;uniform vec3 a,b,s,d;uniform float n,t;float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5);}float ns(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 void main(){vec3 r=normalize(p);float y=max(r.y,0.);vec3 c=mix(b,a,pow(y,.55));float g=dot(r,d);c+=s*pow(max(g,0.),24.)*.35;c=mix(c,s*1.4,step(.9968,g));
-vec2 q=r.xz/(y+.12)*2.2+t*.008;q=floor(q*22.)/22.;float f=ns(q)*.6+ns(q*2.1+7.)*.3+ns(q*4.3)*.15;float k=smoothstep(.53,.68,f)*smoothstep(.02,.25,y);c=mix(c,mix(s,vec3(1.),.35)*mix(.92,.12,min(n,1.)),k*.6);
+vec2 q=r.xz/(y+.12)*2.2+t*.008;q=floor(q*22.)/22.;float f=ns(q)*.6+ns(q*2.1+7.)*.3+ns(q*4.3)*.15;float k=smoothstep(.4,.66,f)*smoothstep(.02,.25,y);c=mix(c,mix(s,vec3(1.),.35)*mix(.5,.1,min(n,1.))*(1.15-.5*smoothstep(.55,.85,f)),k*.72);
 if(n>.7&&y>.05){vec2 z=floor(r.xz/(y+.3)*90.);c+=step(.992,h(z))*(1.-k)*(n-.6)*1.6;}gl_FragColor=vec4(c,1.);}` }));
 sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
 const DAY = [ // t is the point in the cycle, 0 to 1
-  { t: 0, top: 0x2f7ed0, hor: 0xe4dcd4, sun: 0xffe6bc, si: 2.7, amb: 1.45, sky: 0xc4dcff, gr: 0x8a8578, dir: [.75, .42, .3], n: .15 },
-  { t: .2, top: 0x3f8fd8, hor: 0xc3e2ef, sun: 0xfff2d8, si: 3, amb: 1.6, sky: 0xcfe4ff, gr: 0x9a8f80, dir: [.45, .85, .3], n: 0 },
-  { t: .4, top: 0x4a86c8, hor: 0xe8d8b8, sun: 0xffe4b0, si: 2.9, amb: 1.5, sky: 0xd8dcf0, gr: 0x8a7c68, dir: [-.5, .6, .35], n: .1 },
-  { t: .5, top: 0x4b5fa8, hor: 0xffa071, sun: 0xffb27a, si: 2.6, amb: 1.4, sky: 0xbfaed0, gr: 0x6b5a5c, dir: [-.75, .34, .35], n: .7 },
+  { t: 0, top: 0x66727c, hor: 0xb4b0a8, sun: 0xf0dcc0, si: 1.75, amb: 1.4, sky: 0xb4c0c8, gr: 0x7c786e, dir: [.75, .42, .3], n: .15 },
+  { t: .2, top: 0x6e7c86, hor: 0xb0b8ba, sun: 0xece6d8, si: 1.9, amb: 1.5, sky: 0xbcc8ce, gr: 0x847e74, dir: [.45, .85, .3], n: 0 },
+  { t: .4, top: 0x626c74, hor: 0xb4a890, sun: 0xecd4a8, si: 1.85, amb: 1.4, sky: 0xb8bcc4, gr: 0x786e60, dir: [-.5, .6, .35], n: .1 },
+  { t: .5, top: 0x484c62, hor: 0xb06c50, sun: 0xe89460, si: 1.8, amb: 1.25, sky: 0x9c94a4, gr: 0x5c5052, dir: [-.75, .34, .35], n: .7 },
   { t: .6, top: 0x10183e, hor: 0x5c3a66, sun: 0xa0a8f0, si: .85, amb: 1.05, sky: 0x7078b4, gr: 0x443450, dir: [-.5, .5, .4], n: 1.15 },
   { t: .88, top: 0x08112e, hor: 0x283760, sun: 0x94b4ff, si: 1.05, amb: 1.05, sky: 0x6484c4, gr: 0x38304c, dir: [.4, .7, .3], n: 1.25 }];
 const cA = new THREE.Color(), cB = new THREE.Color(), lc = (o, a, b, k) => o.copy(cA.set(a).lerp(cB.set(b), k));

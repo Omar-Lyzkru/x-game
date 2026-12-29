@@ -6,7 +6,7 @@ export const D = [[0, -1], [1, 0], [0, 1], [-1, 0]]; const IN = 7, cars = [], lo
 export const road = (i, j, d) => { const [x, z] = D[d]; if (z) { const r = z < 0 ? j - 1 : j; return isCity(i, r) && isCity(i - 1, r) } const c = x < 0 ? i - 1 : i; return isCity(c, j) && isCity(c, j - 1) }; // is there a street leaving crossing i,j that way
 const at = (i, j, d, s, o) => { const [x, z] = D[d]; o.x = i * CS + x * s - z * TR.lane; o.z = j * CS + z * s + x * TR.lane; o.yaw = Math.atan2(-x, -z) };
 const ways = (i, j, d) => [0, 0, 1, 3].map(t => (d + t) % 4).filter(q => road(i, j, q)), choose = (i, j, d) => { const l = ways(i, j, d), o = l.filter(q => ways(i + D[q][0], j + D[q][1], q).length), k = o.length ? o : l; return k.length ? k[floor(rnd(k.length))] : (d + 2) % 4 }; // at the end of the last street it turns round
-export const traffic = cars, more = []; // more: other cars with their lights on
+export const traffic = cars, walkers = [], more = []; // more: other cars with their lights on
 /* someone else takes the wheel */
 export function release(c) { cars.splice(cars.indexOf(c), 1); if (c.lock) free(c); c.v.auto = null; return c.v }
 /* a moving car meets you on foot */
@@ -27,7 +27,7 @@ const hits = [], pt = {}, me = { x0: 0, x1: 0, z0: 0, z1: 0 };
 /* how far it can still go before something is in the way: whatever stands on its own path */
 function clear(c) {
   const v = c.v; hits.length = 0; if (abs(P.p.y - v.y) < 2.2 && !on(v) && !P.ride) { const x = P.p.x + P.v.x * .25, z = P.p.z + P.v.z * .25; me.x0 = min(x, P.p.x) - .45; me.x1 = max(x, P.p.x) + .45; me.z0 = min(z, P.p.z) - .45; me.z1 = max(z, P.p.z) + .45; if (abs(x - v.x) < 30 && abs(z - v.z) < 30) hits.push(me) }
-  for (const u of vehicles.values()) if (u !== v && abs(u.x - v.x) < 30 && abs(u.z - v.z) < 30 && abs(u.y - v.y) < 2) hits.push(u.box); if (!hits.length) return 60;
+  for (const u of vehicles.values()) if (u !== v && abs(u.x - v.x) < 30 && abs(u.z - v.z) < 30 && abs(u.y - v.y) < 2) hits.push(u.box); for (const w of walkers) if (abs(w.x0 - v.x) < 30 && abs(w.z0 - v.z) < 30) hits.push(w); if (!hits.length) return 60;
   for (let q = 2.4; q < 28; q += 1.1) { path(c, q, pt); for (const b of hits) if (pt.x > b.x0 - 1.12 && pt.x < b.x1 + 1.12 && pt.z > b.z0 - 1.12 && pt.z < b.z1 + 1.12) return q - 3 } return 60;
 }
 const on = v => P.ground && !P.ride && P.p.y > v.box.y1 - .25 && P.p.y < v.box.y1 + .4 && P.p.x > v.box.x0 - .3 && P.p.x < v.box.x1 + .3 && P.p.z > v.box.z0 - .3 && P.p.z < v.box.z1 + .3;

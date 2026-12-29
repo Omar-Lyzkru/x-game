@@ -1,10 +1,10 @@
 // The police: a wanted level, patrol cars that hunt you through the streets, officers on foot, roadblocks, and getting away or getting caught.
 import { THREE, V, scene, dyn, cam, alarm, ray, terrain, chunks, key, gatherBoxes, uNight } from './world.js';
 import { T, PI, sin, cos, abs, min, max, floor, hypot, clamp, damp, exp, rnd, sign, topOf, isCity, CS } from './util.js';
-import { G, opt, ui } from './state.js'; import { P, feel } from './player.js'; import { vehicles, setBox, clash, dismount, merge } from './vehicles.js'; import { D, more, release, traffic, knock } from './traffic.js';
-import { hurt } from './health.js'; import { snd } from './audio.js'; import { hooks, events } from './viewmodel.js'; import { person, shops, sirenLevel } from './places.js'; import { lit } from './lamps.js'; import { part, sparks } from './fx.js';
+import { G, opt, ui } from './state.js'; import { P, feel } from './player.js'; import { vehicles, setBox, clash, dismount } from './vehicles.js'; import { D, more, release, traffic, knock } from './traffic.js';
+import { hurt } from './health.js'; import { snd } from './audio.js'; import { hooks, events } from './viewmodel.js'; import { shops, sirenLevel } from './places.js'; import { person, pose } from './people.js'; import { lit } from './lamps.js'; import { part, sparks } from './fx.js'; import { say } from './talk.js';
 
-export const PO = { cars: [0, 1, 2, 3, 4, 6], speed: [0, 27, 32, 37, 41, 44], sight: 85, foot: 48, run: 7.5, hide: n => 8 + 5 * n, crew: [0, 1, 1, 2, 2, 2], men: 7 };
+export const PO = { cars: [0, 1, 2, 3, 4, 6], speed: [0, 27, 32, 37, 41, 44], sight: 85, foot: 48, run: 7.5, arm: 1.45, back: 2.3, hide: n => 8 + 5 * n, crew: [0, 1, 1, 2, 2, 2], men: 7 };
 export const W = { heat: 0, loot: 0, seen: false, eta: 0, hid: 0, grab: 0, bust: 0, took: 0, shots: 0, last: V(), car: null, block: 0 };
 export const units = [], men = []; const wrecks = []; let made = 0, next = 0, off = 0; // off: seconds since the chase ended
 export const stars = () => floor(W.heat + 1e-6), hideLeft = () => max(0, PO.hide(stars()) - W.hid);
@@ -23,11 +23,11 @@ export function crime(kind, n = 0, f) {
 /* gave up, or passed out: they take back what you stole */
 export function lost() { if (!stars()) return; W.took = min(G.cash, W.loot); G.cash -= W.took; if (W.took) { ui.cash(-W.took); ui.toast(`The police took back $${W.took}`) } end() }
 function end() { W.heat = W.loot = W.hid = W.grab = W.eta = W.shots = 0; W.seen = false; off = 0; for (const u of units) { u.job = 'leave'; u.t = 0 } for (const m of men) m.job = 'leave' }
-function bust() { if (P.ride) dismount(); W.took = min(G.cash, W.loot); G.cash -= W.took; W.bust = 3; snd.play('cuffs'); feel.kick(-.2, .1); end() }
+function bust() { if (P.ride) dismount(); W.took = min(G.cash, W.loot); G.cash -= W.took; W.bust = 3; snd.play('cuffs'); { let b = null, q = 9; for (const m of men) { const d = hypot(m.p.x - P.p.x, m.p.z - P.p.z); if (d < q) { q = d; b = m } } if (b) say(b.o, 'caught') } feel.kick(-.2, .1); end() }
 export const bustDark = () => W.bust > 0 ? clamp(min((3 - W.bust) * .9, W.bust * 1.4), 0, .96) : 0;
 export const record = () => stars() ? { heat: W.heat, loot: W.loot } : null;
 export function restore(h) { if (!h || !opt.police) return; W.heat = clamp(+h.heat || 0, 0, 5.4); W.loot = max(0, h.loot | 0); W.last.copy(P.p); W.eta = 8; W.car = null }
-export function clearPolice() { for (const m of men) scene.remove(m.g); men.length = units.length = more.length = wrecks.length = 0; end(); W.bust = 0; snd.wail(0, false, 0) }
+export function clearPolice() { for (const m of men) { scene.remove(m.g); pool.push(m.o) } men.length = units.length = more.length = wrecks.length = 0; end(); W.bust = 0; snd.wail(0, false, 0) }
 
 /* ---------- finding the way: every crossing knows how many blocks it is from the goal ---------- */
 /* a street leaving crossing i,j: 0 when there is none. At the edge of town only one half is paved, and lean says which side to keep to */
@@ -103,32 +103,30 @@ function steer(u, dt) {
 }
 
 /* ---------- officers on foot ---------- */
-function bake(g) { // one mesh for each moving part
-  const list = []; const walk = q => { const own = q.children.filter(c => c.isMesh), sub = q.children.filter(c => !c.isMesh); const l = []; for (const m of own) { m.updateMatrix(); const add = (m, mat) => { let e = m.geometry.clone().applyMatrix4(mat); e = e.index ? e.toNonIndexed() : e; const n = e.attributes.position.count, a = new Float32Array(n * 3), c = m.material.color; for (let i = 0; i < n; i++)a.set([c.r, c.g, c.b], i * 3); e.setAttribute('color', new THREE.BufferAttribute(a, 3)); l.push(e); for (const k of m.children) { k.updateMatrix(); add(k, mat.clone().multiply(k.matrix)) } }; add(m, m.matrix); q.remove(m) } if (l.length) { const m = new THREE.Mesh(merge(l), cloth); m.castShadow = true; q.add(m) } sub.forEach(walk) }; walk(g); return list;
-}
-const cloth = lit(new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 8, specular: 0x111111 })), pool = [];
+const pool = [];
 export function initPolice() { // built once, so nobody has to be made in the middle of a chase
-  for (let i = 0; i < PO.men; i++) { const o = person('police', 3.7 + i * 1.31); bake(o.g); pool.push(o) }
+  for (let i = 0; i < PO.men; i++) { pool.push(person({ job: 'police', seed: i * 3.7 + .5, kin: ['dog', 'human', 'cat', 'bear', 'horse', 'fox', 'human'][i] })) }
   const was = hooks.hit; hooks.hit = (f, len) => was(f, len) || hitMan(f, len); events.veh = shotCar;
 }
 export function shotCar(v, n) { const u = units.find(u => u.v === v); if (!u || u.hp <= 0) return; u.hp -= n; if (u.hp <= 0) { crime('wreck'); snd.play('crash', .6); if (u.crew) getOut(u, 9); v.full = false } }
 function hitMan(f, len) { for (const m of men) { if (m.down > 0) continue; const x = m.p.x - cam.position.x, y = m.p.y + 1.05 - cam.position.y, z = m.p.z - cam.position.z, t = x * f.x + y * f.y + z * f.z; if (t < 0 || t > len || hypot(x - f.x * t, (y - f.y * t) * .38, z - f.z * t) > .36) continue; const h = ray(cam.position, f, t); if (h && h.t < t - .5) continue; fall(m, f.x * 3, f.z * 3); return true } return false }
-function fall(m, x, z) { m.down = 8; m.v.set(x, 2.5, z); snd.play('yelp'); crime('officer') }
+function fall(m, x, z) { m.down = 8; m.v.set(x, 2.5, z); snd.play('yelp'); say(m.o, 'hurt', 20); crime('officer') }
 function getOut(u, max_ = 1) {
-  for (let k = 0; k < max_ && u.crew > 0 && men.length < PO.men; k++) { const v = u.v; let put = null; for (const s of u.side > 0 ? [-1, 1] : [1, -1]) { const x = v.x + cos(v.yaw) * 1.55 * s - sin(v.yaw) * .3 * k, z = v.z - sin(v.yaw) * 1.55 * s - cos(v.yaw) * .3 * k; gatherBoxes(tmp, tp.set(x, v.y, z), 1.5); if (!tmp.some(b => b !== v.box && x + .3 > b.x0 && x - .3 < b.x1 && z + .3 > b.z0 && z - .3 < b.z1 && topOf(b, x, z) > v.y + .6 && b.y0 < v.y + 1.7)) { put = [x, z, s]; break } } if (!put) return; u.crew--; u.out++; const o = pool.pop(); if (!o) return; const m = { ...o, u, p: V(put[0], v.y, put[1]), v: V(), yaw: v.yaw, sp: 0, step: 0, down: 0, job: 'chase', see: true, t: 0, near: [], dodge: 0, dt: 0, lie: 0, reach: 0, o }; m.g.position.copy(m.p); m.g.visible = true; scene.add(m.g); men.push(m); snd.play('door'); u.side *= -1 }
+  for (let k = 0; k < max_ && u.crew > 0 && men.length < PO.men; k++) { const v = u.v; let put = null; for (const s of u.side > 0 ? [-1, 1] : [1, -1]) { const x = v.x + cos(v.yaw) * 1.55 * s - sin(v.yaw) * .3 * k, z = v.z - sin(v.yaw) * 1.55 * s - cos(v.yaw) * .3 * k; gatherBoxes(tmp, tp.set(x, v.y, z), 1.5); if (!tmp.some(b => b !== v.box && x + .3 > b.x0 && x - .3 < b.x1 && z + .3 > b.z0 && z - .3 < b.z1 && topOf(b, x, z) > v.y + .6 && b.y0 < v.y + 1.7)) { put = [x, z, s]; break } } if (!put) return; u.crew--; u.out++; const o = pool.pop(); if (!o) return; const m = { o, g: o.g, u, p: V(put[0], v.y, put[1]), v: V(), yaw: v.yaw, sp: 0, step: 0, down: 0, job: 'chase', see: true, t: 0, near: [], dodge: 0, dt: 0, lie: 0, reach: 0 }; m.g.position.copy(m.p); m.g.visible = true; scene.add(m.g); men.push(m); if (rnd() < .6) say(o, 'cop', 40); snd.play('door'); u.side *= -1 }
 }
 function gone(m) { scene.remove(m.g); men.splice(men.indexOf(m), 1); pool.push(m.o); if (m.u) m.u.out = max(0, m.u.out - 1) }
 /* where a point is seen from a shop's door: u metres in, v metres to the side */
 function inside(s, q) { const l = hypot(s.mid.x - s.door.x, s.mid.z - s.door.z), x = (s.mid.x - s.door.x) / l, z = (s.mid.z - s.door.z) / l, a = q.x - s.door.x, b = q.z - s.door.z, u = a * x + b * z, v = a * z - b * x; return { x, z, u, v, in: u > .9 && u < 2 * l - .8 && abs(v) < s.r * .81 } }
 const solid = (b, q) => q.x + .28 > b.x0 && q.x - .28 < b.x1 && q.z + .28 > b.z0 && q.z - .28 < b.z1 && b.y0 < q.y + 1.75 && topOf(b, q.x, q.z) > q.y + .62;
 function walk(m, dt) {
-  const p = m.p, t = P.p, d = hypot(t.x - p.x, t.z - p.z), dy = t.y - p.y, car = m.u && units.includes(m.u) && m.u.hp > 0 ? m.u.v : null; m.t -= dt; m.dodge -= dt;
+  const p = m.p, t = P.p, d = hypot(t.x - p.x, t.z - p.z), dy = t.y - p.y, first = !men.some(o => o !== m && o.down <= 0 && o.job === m.job && hypot(o.p.x - t.x, o.p.z - t.z) < d), stop = first ? PO.arm : PO.back, // the nearest one takes hold of you at arm's length, the others stand back
+    car = m.u && units.includes(m.u) && m.u.hp > 0 ? m.u.v : null; m.t -= dt; m.dodge -= dt;
   if (m.t < 0) { m.t = rnd(.12, .22); gatherBoxes(m.near, p, 3); m.see = m.job === 'chase' && sees(p.x, p.y + 1.55, p.z, PO.foot) && !m.near.some(b => p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1 && b.y0 < p.y + 1.5 && topOf(b, p.x, p.z) > p.y + 1.6) }
   if (m.down > 0) { m.down -= dt; m.v.x *= exp(-4 * dt); m.v.z *= exp(-4 * dt) }
   else {
     let gx, gz, run = PO.run, home = false; const away = P.ride && playerSpeed() > 5 && d > 9 || d > 38;
-    if (W.bust > 0 && d < 9) { gx = t.x; gz = t.z; run = d < 1.3 ? 0 : 3 }
-    else if (m.job === 'leave' || away) { if (car && hypot(car.x - p.x, car.z - p.z) < 60) { gx = car.x; gz = car.z; home = true; if (hypot(gx - p.x, gz - p.z) < 2.3) { m.u.crew++; m.u.wait = 0; gone(m); snd.play('door'); return } } else { gx = p.x - sin(m.yaw) * 5; gz = p.z - cos(m.yaw) * 5; run = 2; if (d > 60 && hidden(p.x, p.z) || d > 130) { gone(m); return } } if (m.job === 'leave' && off > 14 && d > 25 && (off > 40 || hidden(p.x, p.z))) { gone(m); return } }
+    if (W.bust > 0 && d < 9) { gx = t.x; gz = t.z; run = 3 }
+    else if (m.job === 'leave' || away) { if (car && hypot(car.x - p.x, car.z - p.z) < 60) { gx = car.x; gz = car.z; home = true; if (hypot(max(car.box.x0 - p.x, 0, p.x - car.box.x1), max(car.box.z0 - p.z, 0, p.z - car.box.z1)) < .75) { m.u.crew++; m.u.wait = 0; gone(m); snd.play('door'); return } } else { gx = p.x - sin(m.yaw) * 5; gz = p.z - cos(m.yaw) * 5; run = 2; if (d > 60 && hidden(p.x, p.z) || d > 130) { gone(m); return } } if (m.job === 'leave' && off > 14 && d > 25 && (off > 40 || hidden(p.x, p.z))) { gone(m); return } }
     else { const g = m.see ? t : W.last; gx = g.x; gz = g.z; if (!m.see && hypot(gx - p.x, gz - p.z) < 2.5) { gx = p.x - sin(m.yaw) * 4 + rnd(-3, 3); gz = p.z - cos(m.yaw) * 4 + rnd(-3, 3); run = 3 }
       if (abs(dy) > 1.6 && d < 4) run = 0 }
     for (const s of shops.values()) if (hypot(p.x - s.mid.x, p.z - s.mid.z) < 50) { // through the front door, and through the vault door
@@ -136,16 +134,15 @@ function walk(m, dt) {
       if (a.in !== b.in) { if (a.in && w && a.u > w) u = abs(a.v) < .9 ? w - 1.6 : w + 1.4; else u = a.in ? abs(a.v) < .8 && a.u < 3.6 ? -1.6 : 2.6 : abs(a.v) < .8 && a.u > -1.6 ? 3.2 : -.2 }
       else if (a.in && w && a.u > w !== b.u > w) { const o = a.u > w ? 1 : -1; u = abs(a.v) < .9 && abs(a.u - w) < 2.4 ? w - o * 1.8 : w + o * 1.2 } else continue;
       gx = s.door.x + a.x * u; gz = s.door.z + a.z * u; break }
-    let a = Math.atan2(p.x - gx, p.z - gz); if (m.dodge > 0) a += m.turn; m.yaw += clamp(wrap(a - m.yaw), -9 * dt, 9 * dt); if (!home && d < 1.1 && abs(dy) < 1.4) run = 0; m.sp += clamp(run - m.sp, -30 * dt, 16 * dt); m.v.x = -sin(m.yaw) * m.sp; m.v.z = -cos(m.yaw) * m.sp;
+    let a = Math.atan2(p.x - gx, p.z - gz); if (m.dodge > 0) a += m.turn; m.yaw += clamp(wrap(a - m.yaw), -9 * dt, 9 * dt); if (!home && (m.job === 'chase' || W.bust > 0) && !P.ride && d < stop + .3 && abs(dy) < 1.4) run *= clamp((d - stop) / .3, 0, 1); else if (!home && d < 1.1 && abs(dy) < 1.4) run = 0; m.sp += clamp(run - m.sp, -(d < 3 ? 60 : 30) * dt, 16 * dt); m.v.x = -sin(m.yaw) * m.sp; m.v.z = -cos(m.yaw) * m.sp;
   }
   // walls push out, low steps are climbed, and nobody floats
-  const x0 = p.x, z0 = p.z; p.x += m.v.x * dt; p.z += m.v.z * dt; let g = terrain(p.x, p.z), bump = false; for (const b of m.near) { const R = .3; if (p.x + R <= b.x0 || p.x - R >= b.x1 || p.z + R <= b.z0 || p.z - R >= b.z1) continue; const top = topOf(b, p.x, p.z); if (top <= p.y + .62) { g = max(g, top); continue } if (b.y0 >= p.y + 1.75) continue; bump = true; if (top < p.y + 1.3 && m.v.y === 0 && m.sp > 2) m.v.y = 5.8; const e = [p.x + R - b.x0, b.x1 - p.x + R, p.z + R - b.z0, b.z1 - p.z + R], i = e.indexOf(min(...e)); if (i < 2) p.x += i ? e[1] : -e[0]; else p.z += i === 2 ? -e[2] : e[3] }
+  const x0 = p.x, z0 = p.z; p.x += m.v.x * dt; p.z += m.v.z * dt; if (m.down <= 0) { if (!P.ride && d < PO.arm - .15 && d > .01 && abs(dy) < 1.5) { const k = min(PO.arm - .15 - d, 3 * dt) / d; p.x -= (t.x - p.x) * k; p.z -= (t.z - p.z) * k; if (d < .8) { P.v.x += (t.x - p.x) / d * 40 * dt; P.v.z += (t.z - p.z) / d * 40 * dt } } for (const o of men) { if (o === m || o.down > 0) continue; const x = p.x - o.p.x, z = p.z - o.p.z, q = hypot(x, z) || .01; if (q < 1 && abs(o.p.y - p.y) < 1.5) { const k = min(1 - q, 2.5 * dt) / q; p.x += (x || .01) * k; p.z += z * k } } } let g = terrain(p.x, p.z), bump = false; for (const b of m.near) { const R = .3; if (p.x + R <= b.x0 || p.x - R >= b.x1 || p.z + R <= b.z0 || p.z - R >= b.z1) continue; if (d < PO.arm && !P.ride && units.some(u => u.v.box === b)) continue; /* a car rolling up behind does not push them into your face */ const top = topOf(b, p.x, p.z); if (top <= p.y + .62) { g = max(g, top); continue } if (b.y0 >= p.y + 1.75) continue; bump = true; if (b !== car?.box && top < p.y + 1.3 && m.v.y === 0 && m.sp > 2) m.v.y = 5.8; const e = [p.x + R - b.x0, b.x1 - p.x + R, p.z + R - b.z0, b.z1 - p.z + R], i = e.indexOf(min(...e)); if (i < 2) p.x += i ? e[1] : -e[0]; else p.z += i === 2 ? -e[2] : e[3] }
   if (bump && m.near.some(b => solid(b, p))) { if (!m.near.some(b => solid(b, { x: x0, y: p.y, z: z0 }))) { p.x = x0; p.z = z0 } else { m.see = false; let b = null; for (const q of m.near) if (solid(q, p) && (!b || q.y1 > b.y1)) b = q; if (b) { const e = [p.x + .31 - b.x0, b.x1 - p.x + .31, p.z + .31 - b.z0, b.z1 - p.z + .31], i = e.indexOf(min(...e)); if (i < 2) p.x += i ? e[1] : -e[0]; else p.z += i === 2 ? -e[2] : e[3] } } }
   m.v.y -= 26 * dt; p.y += m.v.y * dt; if (p.y <= g || (m.v.y <= 0 && p.y - g < .4)) { p.y = g; m.v.y = 0 } const went = hypot(p.x - x0, p.z - z0); if (bump && m.sp > 3 && went < m.sp * dt * .45) { m.reach += dt; if (m.reach > .18 && m.dodge <= 0) { m.turn = (rnd() < .5 ? -1 : 1) * rnd(1, 1.9); m.dodge = rnd(.35, .9); m.reach = 0 } } else m.reach = 0;
   if (P.ride && m.down <= 0 && playerSpeed() > 5) { const v = P.ride, fx = -sin(v.yaw), fz = -cos(v.yaw), a = p.x - v.x, b = p.z - v.z; if (abs(a * fx + b * fz) < 2.5 && abs(a * fz - b * fx) < 1.2 && abs(p.y - v.y) < 1.5) { fall(m, P.v.x * .8, P.v.z * .8); snd.play('punch') } }
   // the body
-  m.step += went * 2.35; m.lie = damp(m.lie, m.down > .5 ? 1 : 0, m.down > .5 ? 9 : 5, dt); const k = clamp(went / max(dt, 1e-4) / PO.run, 0, 1), arm = d < 2.4 && m.down <= 0 && (m.job === 'chase' || W.bust > 0) ? 1 : 0, sw = sin(m.step); m.arm = damp(m.arm || 0, arm, 8, dt); m.g.position.set(p.x, p.y + m.lie * .14 + abs(cos(m.step)) * .05 * k, p.z); m.g.rotation.set(m.lie * PI * .48, m.yaw, 0, 'YXZ'); m.body.rotation.x = -.16 * k * (1 - m.lie); m.head.rotation.x = .1 * k;
-  for (const { l, k: kn, s } of m.legs) { l.rotation.x = sw * s * .95 * k; kn.rotation.x = -max(0, sin(m.step * 1 + (s > 0 ? 0 : PI) + 2.2)) * 1.35 * k } for (const { a: A, f: F, s } of m.arms) { A.rotation.set((-sw * s * .8 * k) * (1 - m.arm) + 1.35 * m.arm, 0, s * (.12 + m.lie * .9)); F.rotation.set(1.25 * k * (1 - m.arm) + .2 * m.arm, 0, 0) }
+  m.step += went * (m.v.y ? .8 : 2.35); m.lie = damp(m.lie, m.down > .5 ? 1 : 0, m.down > .5 ? 9 : 5, dt); const k = clamp(went / max(dt, 1e-4) / PO.run, 0, 1), arm = first && d < 2.3 && m.down <= 0 && (m.job === 'chase' || W.bust > 0) ? 1 : 0; m.arm = damp(m.arm || 0, arm, 8, dt); m.g.position.set(p.x, p.y + m.lie * .13, p.z); m.g.rotation.set(m.lie * PI * .48, m.yaw, 0, 'YXZ'); const o = m.o; o.run = damp(o.run, k, 12, dt); o.reach = m.arm; o.lie = m.lie; o.say = o.talk ? floor(G.time * 11) % 2 ? 6 : 2 : null; if (m.down <= 0 && d < 30 && (m.word = (m.word ?? rnd(3, 9)) - dt) < 0) { m.word = rnd(7, 16); say(o, stars() && !W.seen && W.hid > 2 ? 'lost' : m.job === 'chase' ? 'cop' : '', 30) } pose(o, m.step, dt)
 }
 
 /* ---------- every frame ---------- */
