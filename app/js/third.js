@@ -30,14 +30,15 @@ function body(dt) {
   const id = held()?.id || ''; if (id !== itemId) { if (item) item.visible = false; itemId = id; item = id ? items[id] ||= made(id) : null } o.b.handR.localToWorld(palm.set(0, -.075, -.015)); if (item) { const s = vm.shown(); item.visible = o.g.visible && !R && !!s && lie < .5; if (item.visible) { item.position.copy(palm); if (s) { s.getWorldQuaternion(q2); q.copy(cam.quaternion); if (gun) q.multiply(q2.setFromAxisAngle(XA, -.5 * (1 - aim))); s.getWorldQuaternion(q2); item.quaternion.copy(q).multiply(q2); if (item.parts) item.parts(vm.debug.pose.p, vm.debug.pose.q) } item.updateMatrixWorld(true) } } left()
 }
 /* the left hand holds a cigarette or a can */
-let smokeC = null, canC = null; function left() {
+let smokeC = null, canC = null, dagC = null, dagId = ''; function left() {
+  const dg = o.g.visible && lie < .5 && vm.pairOn(); if (dg && dagId !== itemId) { dagC?.removeFromParent(); dagC = made(dagId = itemId) } if (dagC) { dagC.visible = dg; if (dg && item) { o.b.handL.localToWorld(dagC.position.set(0, -.075, -.015)); dagC.quaternion.copy(item.quaternion); dagC.updateMatrixWorld(true) } } // the second push dagger
   const on = o.g.visible && lie < .5, sm = on && vm.C.st !== 'none', cn = on && !sm && (inv.off?.id === 'can' || vm.C.sip > .1); if (sm) { if (!smokeC) { smokeC = vm.cig.clone(); smokeC.scale.setScalar(1.7); o.b.handL.add(smokeC) } vm.cig.children.forEach((c, i) => { const m = smokeC.children[i]; m.position.copy(c.position); m.scale.copy(c.scale); m.visible = c.visible }); smokeC.position.set(.02, -.115, -.02); smokeC.rotation.set(.5, -.5, 0) } if (smokeC) { smokeC.visible = sm; if (smokeC.parent !== o.b.handL) o.b.handL.add(smokeC) }
   if (cn && !canC) { canC = ITEMS.can.mk(); canC.scale.setScalar(1.3) } if (canC) { canC.visible = cn; if (canC.parent !== o.b.handL) o.b.handL.add(canC); canC.position.set(.03, -.085, -.03); canC.rotation.set(1.4, 0, 0) }
 }
 const made = id => { const m = ITEMS[id].mk(); m.scale.setScalar(1.2); m.traverse(c => { if (c.isMesh) c.castShadow = true }); scene.add(m); return m };
 proxy.at = (p, v) => { if (!lens.third || !o?.g.visible) return null; if (p === vm.cig && smokeC?.visible) return smokeC.localToWorld(v.clone()); if (vm.LH.group.getObjectById(p.id)) return o.b.handL.localToWorld(V(0, -.09, -.02)); if (!item?.visible) return palm.clone(); return item.muzzle ? item.localToWorld(tip.copy(item.muzzle)).clone() : palm.clone() };
 export const toggle = () => { opt.third = !opt.third; return opt.third };
-export function hide() { lens.cam = cam; lens.third = false; k = 0; if (o) o.g.visible = false; if (item) item.visible = false; cross.style.transform = '' }
+export function hide() { lens.cam = cam; lens.third = false; k = 0; if (o) o.g.visible = false; if (item) item.visible = false; if (dagC) dagC.visible = false; cross.style.transform = '' }
 export function updateThird(dt) {
   k = damp(k, opt.third ? 1 : 0, 9, dt); if (!opt.third && k < .03) { if (lens.cam !== cam) hide(); return } const was = lens.third; lens.third = k > .12; lens.cam = tcam; dress();
   const R = P.ride, car = R && !two(R), back = (car ? 6.2 : R ? 3.9 : P.board ? 3.3 : 2.7) * (G.zoomOn && !R ? .55 : 1), side = R ? 0 : .52, up = car ? 1.5 : R ? .55 : .16; f.set(0, 0, -1).applyQuaternion(cam.quaternion); r.set(cos(P.yaw), 0, -sin(P.yaw)); u.crossVectors(r, f);

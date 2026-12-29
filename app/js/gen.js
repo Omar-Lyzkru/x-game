@@ -1,5 +1,5 @@
 // World worker: turns a chunk coordinate into geometry, colliders and things to interact with.
-import { T, PI, sin, cos, abs, min, max, floor, hypot, clamp, mix, rng, pick, hash, noise, smooth, setSeed, hAt, isCity, peakField, roadZ, lane, stopX, STOP, CS, CN, CC, L, SHOPS } from './util.js'; import { cityDecor, shopDecor, wildDecor } from './decor.js';
+import { T, PI, sin, cos, abs, min, max, floor, hypot, clamp, mix, rng, pick, hash, noise, smooth, setSeed, hAt, isCity, peakField, roadZ, lane, stopX, STOP, CS, CN, CC, L, SHOPS } from './util.js'; import { cityDecor, shopDecor, wildDecor } from './decor.js'; import { SALE, PLAIN } from './knifelist.js';
 
 const colC = new Map();
 const lin = h => { let c = colC.get(h); if (!c) { c = [16, 8, 0].map(s => { const v = (h >> s & 255) / 255; return Math.pow(v, 1.1) }); colC.set(h, c) } return c }; // stored as sqrt(linear)
@@ -92,6 +92,7 @@ function chunk(cx, cz) {
       const cu = D * .72; S(cu, y, W * .26, cu + .7, y + 1.05, W * .74, sg, L.plank, { top: 0xd8d0c0, topL: L.concrete }); s.clerk = { ...P2(cu + 1.5, c), yaw: dir }; s.cash.push({ ...P2(cu + .35, c + W * .16), y: y + 1.05, n: 40 + floor(R() * 7) * 10, till: 1 }); G(cu + .12, y + 1.05, c + W * .16 - .25, cu + .58, y + 1.08, c + W * .16 + .25, 0x2a2a30, 0);
       const st = [...STOCK[type]]; for (const [u, v] of [[.22, .2], [.22, .8], [.42, .14], [.42, .36], [.42, .64], [.42, .86]]) { const i = floor(R() * st.length), it = st.length > 6 ? st.splice(i, 1)[0] : st[s.stands.length % st.length], p = P2(D * u, W * v); g.prism(p.x, p.z, .38, .3, y, y + .85, 12, 0x3a3a42, L.metal, { cap: sg, capL: L.concrete }); solid(p.x - .28, y, p.z - .28, p.x + .28, y + .85, p.z + .28); s.stands.push({ ...p, y: y + .85, item: it }) }
       if (type === 'arms' && hash(cx, cz, 181) < .75) s.stands[2 + floor(hash(cx, cz, 182) * 4)].item = hash(cx, cz, 183) < .7 ? 'pistol' : 'pistol_gold';
+      if (type === 'arms') { const a = floor(hash(cx, cz, 191) * SALE.length); for (let i = 0; i < 4; i++) { const q = s.stands[i ? i + 1 : 0]; if (q.item.startsWith('pistol')) s.stands[1].item = q.item; q.item = i ? SALE[(a + i) % SALE.length] : PLAIN[floor(hash(cx, cz, 192) * PLAIN.length)]; q.knife = 1 } s.page = a + 4 } // four stands of knives, the first one a plain and cheap one
       for (const v0 of [.4, W - 1]) for (let t = 0; t < 3; t++) { const yy = y + .3 + t * .8; G(D * .3, yy, v0, D * .68, yy + .06, v0 + .6, 0x54463c, L.plank); for (let u = D * .3 + .1; u < D * .68 - .3; u += .42) if (R() < .85) D_(u, yy + .06, v0 + .1, u + .22 + R() * .14, yy + .2 + R() * .35, v0 + .5, pick(R, PRODUCT), 0) }
       solid(...(() => { const a = at(D * .3, .4), b = at(D * .68, 1); return [min(a[0], b[0]), y, min(a[1], b[1]), max(a[0], b[0]), y + 2.2, max(a[1], b[1])] })()); solid(...(() => { const a = at(D * .3, W - 1), b = at(D * .68, W - .4); return [min(a[0], b[0]), y, min(a[1], b[1]), max(a[0], b[0]), y + 2.2, max(a[1], b[1])] })());
     }

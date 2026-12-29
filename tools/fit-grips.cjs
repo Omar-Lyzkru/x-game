@@ -18,6 +18,9 @@ const SPEC = {
   fore_revolver: { id: 'revolver', with: 'revolver', item: [0, 0, 0, 0, 0, 0], local: [0, -.052, .014], turn: [.12, .62, .1], thumb: [-.5, .1, -1] },
   fore_shotgun: { id: 'shotgun', item: [0, 0, 0, 0, 0, 0], local: [0, .036, -.188], turn: [.05, .4, -1.42], thumb: [-1, .4, -.4], open: 1 }
 };
+/* the straight knives all sit the same way. The skeleton has a ring for the first finger, the talon is held like the karambit, and the push daggers lie across the fist */
+for (const id of ['classic', 'bayonet', 'flip', 'gut', 'huntsman', 'falchion', 'bowie', 'stiletto', 'ursus', 'navaja', 'skeleton', 'paracord', 'survival', 'nomad', 'kukri', 'commando', 'trench', 'kunai', 'machete', 'tanto']) SPEC[id] = { ...SPEC.butterfly, id, local: [0, -.054, 0] };
+SPEC.skeleton.ring = [0, -.004, -.002]; SPEC.skeleton.local = [0, -.034, 0]; SPEC.talon = { ...SPEC.karambit, id: 'talon' }; SPEC.daggers = { id: 'daggers', item: [0, .02, -.012, 0, 0, 0], local: [0, 0, 0], turn: [-.08, -.14, 0], thumb: [-.6, .1, -1] };
 const save = g => fs.writeFileSync(out, '// Written by tools/fit-grips.cjs. How each item sits, where the hand goes (p, r) and how far every joint bends.\nexport const GRIPS = {\n' + Object.keys(SPEC).filter(k => g[k]).map(k => `  ${k}: ${JSON.stringify(g[k])}`).join(',\n') + '\n};\n');
 if (process.argv[3] !== 'part') { // share the items between three browsers
   const todo = Object.keys(SPEC).filter(k => !only || only.includes(k)), g = Function(fs.readFileSync(out, 'utf8').replace('export const GRIPS =', 'return'))(); let left = 0;

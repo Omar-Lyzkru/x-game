@@ -1,9 +1,9 @@
 // Everything you can carry: models, prices, and the pixel icons rendered from those models.
 import { THREE, V, renderer } from './world.js';
 import { PI } from './util.js';
-import { WEAPONS, mats, grp, at, cy, plate } from './weapons.js'; export { mats };
+import { WEAPONS, mats, grp, at, cy, plate } from './weapons.js'; import { KNIVES } from './knives.js'; import { KNIFE, LOOKS, MORE } from './knifelist.js'; export { mats };
 const mk = {
-  ...WEAPONS,
+  ...WEAPONS, ...KNIVES,
   cigs(c = 'red') { const b = plate([[-.028, -.044], [.028, -.044], [.028, .03], [-.028, .03]], .024, 'white', { b: .003 }), t = plate([[-.0285, .012], [0, -.008], [.0285, .012], [.0285, .031], [-.0285, .031]], .0246, c, { b: .002 }), g = grp(b, t); for (let i = 0; i < 3; i++)g.add(cy(.0036, .0036, .02, 8, i === 1 ? 'white' : 'tan', 0, .036 + (i === 1 ? .008 : 0), -.012 + i * .012)); return g },
   can() { const g = grp(cy(.0275, .0275, .092, 20, new THREE.MeshPhongMaterial({ color: 0x28b8a0, shininess: 70, specular: 0xffffff })), cy(.0278, .0278, .034, 20, new THREE.MeshPhongMaterial({ color: 0xf4e040, shininess: 50, specular: 0xffffff }), 0, .008), cy(.022, .0275, .009, 20, 'steel', 0, .0505), cy(.0275, .022, .008, 20, 'steel', 0, -.05), cy(.006, .006, .002, 8, 'dark', .008, .056)); return g },
   wear(id) {
@@ -18,9 +18,12 @@ const mk = {
 };
 const I = (name, type, price, arg, o = {}) => ({ name, type, price, arg, max: 1, mk: () => mk[o.wear ? 'wear' : type](arg), ...o });
 const wear = (name, price, id, slot) => I(name, 'wear', price, id, { wear: slot });
+const knives = {}; for (const [k, [n, price, fs, own]] of Object.entries({ ...KNIFE, ...MORE })) { if (!own) knives[k] = I(n, k, price, 'plain'); for (const f of fs.split(' ')) knives[k + '_' + f] = I(`${n}, ${LOOKS[f][0]}`, k, price + LOOKS[f][1], f) }
+export const isKnife = t => t in KNIFE || t === 'karambit' || t === 'butterfly', hooked = t => t === 'karambit' || t === 'talon'; // hooked ones hang blade down
 export const ITEMS = {
   karambit: I('Karambit, Fade', 'karambit', 0, 'fade'), karambit_crimson: I('Karambit, Crimson', 'karambit', 400, 'crimson'), karambit_gold: I('Karambit, Gold', 'karambit', 1200, 'gold'), karambit_void: I('Karambit, Void', 'karambit', 900, 'void'),
   butterfly: I('Butterfly, Steel', 'butterfly', 0, 'steel'), butterfly_toxic: I('Butterfly, Toxic', 'butterfly', 450, 'toxic'), butterfly_gold: I('Butterfly, Gold', 'butterfly', 1300, 'gold'), butterfly_void: I('Butterfly, Void', 'butterfly', 950, 'void'),
+  ...knives,
   revolver: I('Revolver', 'revolver', 0), revolver_gold: I('Revolver, Gold', 'revolver', 1500, 'gold'), pistol: I('Pistol', 'pistol', 250), pistol_gold: I('Pistol, Brass', 'pistol', 1100, 'gold'), smg: I('SMG', 'smg', 0), smg_pink: I('SMG, Bubblegum', 'smg', 800, 'pink'), shotgun: I('Shotgun', 'shotgun', 0), shotgun_void: I('Shotgun, Void', 'shotgun', 1000, 'void'),
   cigs: I('Cigarettes', 'cigs', 15, 'red', { max: 40, give: 10, smoke: 0xe6e8ee }), cigs_pink: I('Cigarettes, Rose', 'cigs', 30, 'pink', { max: 40, give: 10, smoke: 0xff9ac8 }), cigs_green: I('Cigarettes, Menthol', 'cigs', 30, 'green', { max: 40, give: 10, smoke: 0x98f0b8 }),
   can: I('Zoom Energy', 'can', 10, null, { max: 16 }),
@@ -29,10 +32,11 @@ export const ITEMS = {
 };
 export const cashModel = mk.cash; for (const id in ITEMS) ITEMS[id].id = id;
 export const icons = {};
-export function makeIcons() { // each item drawn once at 128px, so icons match the models
+export function makeIcons() { // each item drawn once at 128px, so icons match the models. Knives are many, so theirs wait until somebody looks
   const S = 128, rt = new THREE.WebGLRenderTarget(S, S, { samples: 4 }), sc = new THREE.Scene(), cm = new THREE.OrthographicCamera(-1, 1, 1, -1, -5, 5), buf = new Uint8Array(S * S * 4), cv = document.createElement('canvas'); cv.width = cv.height = S; const cx = cv.getContext('2d'); sc.add(new THREE.HemisphereLight(0xffffff, 0x888899, 2.4)); const l = new THREE.DirectionalLight(0xffffff, 2.6); l.position.set(1, 1, 1.5); sc.add(l); const box = new THREE.Box3(), c = V(), s = V(), clr = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
-  for (const id in ITEMS) {
-    const it = ITEMS[id], o = it.mk(), h = new THREE.Group(); h.add(o); const flat = it.wear && !['watch', 'bands'].includes(id); if (it.type === 'karambit') o.rotation.set(2.6, 0, 0); if (it.type === 'butterfly') o.rotation.set(-.75, 0, 0); if (['revolver', 'pistol', 'smg', 'shotgun'].includes(it.type)) o.rotation.set(.45, 0, 0); h.rotation.y = flat || it.type === 'cigs' ? -PI / 2 + .35 : it.type === 'can' ? 0 : id === 'watch' ? .5 : id === 'bands' ? 0 : PI / 2 + .2; if (it.type === 'can' || id === 'bands') h.rotation.x = .35; sc.add(h); h.updateMatrixWorld(true); box.setFromObject(h); box.getCenter(c); box.getSize(s); const r = Math.max(s.x, s.y) * .54; Object.assign(cm, { left: c.x - r, right: c.x + r, top: c.y + r, bottom: c.y - r }); cm.position.z = 1; cm.updateProjectionMatrix();
-    renderer.setRenderTarget(rt); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(sc, cm); renderer.readRenderTargetPixels(rt, 0, 0, S, S, buf); const im = cx.createImageData(S, S); for (let y = 0; y < S; y++)for (let x = 0; x < S; x++) { const a = ((S - 1 - y) * S + x) * 4, b = (y * S + x) * 4; for (let k = 0; k < 3; k++)im.data[b + k] = Math.pow(buf[a + k] / 255, 1 / 2.2) * 255; im.data[b + 3] = buf[a + 3] } cx.putImageData(im, 0, 0); icons[id] = cv.toDataURL(); sc.remove(h)
-  } renderer.setRenderTarget(null); renderer.setClearColor(clr, ca); rt.dispose();
+  const draw = id => {
+    const it = ITEMS[id], o = it.mk(), h = new THREE.Group(); h.add(o); const flat = it.wear && !['watch', 'bands'].includes(id); if (isKnife(it.type)) o.rotation.set(hooked(it.type) ? 2.6 : it.type === 'daggers' ? .75 : -.75, 0, 0); if (['revolver', 'pistol', 'smg', 'shotgun'].includes(it.type)) o.rotation.set(.45, 0, 0); h.rotation.y = flat || it.type === 'cigs' ? -PI / 2 + .35 : it.type === 'can' ? 0 : id === 'watch' ? .5 : id === 'bands' ? 0 : PI / 2 + .2; if (it.type === 'can' || id === 'bands') h.rotation.x = .35; sc.add(h); h.updateMatrixWorld(true); box.setFromObject(h); box.getCenter(c); box.getSize(s); const r = Math.max(s.x, s.y) * .54; Object.assign(cm, { left: c.x - r, right: c.x + r, top: c.y + r, bottom: c.y - r }); cm.position.z = 1; cm.updateProjectionMatrix();
+    renderer.setRenderTarget(rt); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(sc, cm); renderer.readRenderTargetPixels(rt, 0, 0, S, S, buf); const im = cx.createImageData(S, S); for (let y = 0; y < S; y++)for (let x = 0; x < S; x++) { const a = ((S - 1 - y) * S + x) * 4, b = (y * S + x) * 4; for (let k = 0; k < 3; k++)im.data[b + k] = Math.pow(buf[a + k] / 255, 1 / 2.2) * 255; im.data[b + 3] = buf[a + 3] } cx.putImageData(im, 0, 0); renderer.setRenderTarget(null); renderer.setClearColor(clr, ca); sc.remove(h); o.traverse(m => m.geometry?.dispose()); return cv.toDataURL()
+  };
+  for (const id in ITEMS) if (isKnife(ITEMS[id].type)) { let url; Object.defineProperty(icons, id, { configurable: true, enumerable: true, get: () => url ||= draw(id) }) } else icons[id] = draw(id);
 }
