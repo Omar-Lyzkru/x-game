@@ -26,6 +26,8 @@ export function initSkate() {
   for (let i = 0; i < 2; i++) { const s = new THREE.Mesh(shoe, mat(12)); s.castShadow = true; shoes.push(s); body.add(s); for (let j = 0; j < 2; j++) { const l = new THREE.Mesh(leg[j], cloth); l.castShadow = true; limbs.push(l); body.add(l) } const c = new THREE.Mesh(cap, cloth); knees.push(c); body.add(c) } ride.visible = body.visible = false; scene.add(ride, body); wear();
 }
 const wear = () => { if (!mine.length) return; mine[0].material.color.set(B.look.c); mine[2].material.color.set(B.look.w); ride.scale.set(1.12, 1.12, B.look.long ? 1.42 : 1.12) };
+/* a board to look at, for the studio */
+export function boardModel() { const g = new THREE.Group(); mine.forEach((m, i) => { const e = new THREE.Mesh(m.geometry, new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 30, specular: 0x444444, color: i === 0 ? B.look.c : i === 2 ? B.look.w : 0xffffff })); e.userData.keep = 1; g.add(e) }); g.scale.set(1.5, 1.5, B.look.long ? 1.9 : 1.5); return g }
 export const setBoard = l => { if (l) B.look = { ...B.look, ...l }; wear() };
 /* boards lying around: [x, y, z, how, yaw, h]. how: 0 on its wheels, 1 upside down, 2 leaning on whatever is behind it */
 const looks = h => ({ c: DECK[(h * 97 | 0) % 7], w: WHEEL[(h * 53 | 0) % 4], long: (h * 31 % 1) < .22 ? 1 : 0 }), taken = new Set(), idOf = d => d[0].toFixed(2) + d[2].toFixed(2); let dirty = true;

@@ -13,7 +13,7 @@ const target = () => P.ride || P.p, wrap = a => ((a + PI) % T + T) % T - PI, inC
 /* ---------- crimes ---------- */
 const CRIME = { shot: [0, .05], till: [2, .1], clerk: [2, .2], vault: [3, .1], cash: [3, .15], officer: [2, .5], wreck: [3, .4], steal: [2, .4], deal: [1, .2], haul: [2, .2] }; // at least this many stars, and this much more
 export function crime(kind, n = 0, f) {
-  if (!opt.police || W.bust > 0) return; const was = stars();
+  if (!opt.police || W.bust > 0 || kind === 'shot' && PO.excuse?.()) return; const was = stars(); // nobody minds shots at thieves
   if (kind === 'shot') { // a few shots in town are fine, and so is shooting the ground to jump
     if (f?.y < -.5) return; if (was) { W.last.copy(P.p); W.hid = min(W.hid, 2) } else { if (!inCity(P.p.x, P.p.z) || (W.shots += 1) < 6) return; W.heat = max(W.heat, 1) }
   }

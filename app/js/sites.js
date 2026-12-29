@@ -18,4 +18,6 @@ export function siteAt(cx, cz) { for (const k of ['bunker', 'camp', 'farm']) { c
 /* the nearest place of a kind that `skip` does not turn down */
 export function nearest(kind, x, z, skip = () => false, reach = 3) { const S = SITE[kind].size * CS, gx = floor(x / S), gz = floor(z / S); let b = null, bd = 1e9; for (let j = -reach; j <= reach; j++) for (let i = -reach; i <= reach; i++) { const s = siteIn(kind, gx + i, gz + j); if (!s || siteAt(s.cx, s.cz) !== s || skip(s)) continue; const d = hypot(s.x - x, s.z - z); if (d < bd) { bd = d; b = s } } return b && { ...b, d: bd } }
 /* somebody selling in an alley of this block */
+/* a gas station: a whole block in town, or across the road from a roadside store */
+export const gasAt = (cx, cz) => isCity(cx, cz) && hash(cx, cz, 351) < .075 && !dealerAt(cx, cz), gasStop = (i, k) => hash(i, k, 21) < .8 && hash(i, k, 352) < .5;
 export const dealerAt = (cx, cz) => isCity(cx, cz) && hash(cx, cz, 341) < .16;

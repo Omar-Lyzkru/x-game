@@ -2,8 +2,8 @@
 // One pixel is about 1.3 mm at arm's length, so nothing here is thinner than about 4 mm.
 import { THREE, V } from './world.js';
 import { T, PI, sin, cos, min, floor, clamp } from './util.js'; import { ink } from './ink.js'; import { PATTERNS, pattern } from './finish.js';
-const M = (c, o = {}) => ink(new THREE.MeshPhongMaterial({ color: c, flatShading: !!o.f, shininess: o.s ?? 8, specular: o.sp ?? 0x111111, vertexColors: !!o.v, side: o.d ? THREE.DoubleSide : THREE.FrontSide }), o.t);
-export const mats = { steel: M(0xb8c0cc, { s: 80, sp: 0xffffff }), steel2: M(0x7c8492, { s: 60, sp: 0xb0b8c8 }), edge: M(0xf2f5fc, { s: 120, sp: 0xffffff }), gun: M(0x5c6184, { s: 40, sp: 0x808898 }), dark: M(0x3a3c56, { s: 50, sp: 0x888898 }), black: M(0x22222e, { s: 30, sp: 0x555555 }), wood: M(0x8a5030, { s: 26, sp: 0x443322 }), wood2: M(0x5a3220, { s: 20, sp: 0x332211 }), red: M(0xc8202f, { s: 40, sp: 0x884444 }), gold: M(0xe8b040, { s: 90, sp: 0xffe8b0 }), gold2: M(0xb07c2c, { s: 70, sp: 0xd8b070 }), white: M(0xf2ede2), tan: M(0xd89048), ash: M(0x8a8684), pink: M(0xf078a8, { s: 60, sp: 0xffd0e0 }), pink2: M(0xb84c80, { s: 50, sp: 0xd090b0 }), green: M(0x58c060, { s: 40, sp: 0x88aa88 }), voidc: M(0x4a2c88, { s: 90, sp: 0xc080ff }), void2: M(0x2c1a58, { s: 70, sp: 0x8050c0 }), fade: M(0xffffff, { s: 60, sp: 0x484850, v: 1 }), cash: M(0x78a870), olive: M(0x6a7448, { s: 24, sp: 0x333322 }) };
+export const stuff = (c, o = {}) => ink(new THREE.MeshPhongMaterial({ color: c, flatShading: !!o.f, shininess: o.s ?? 8, specular: o.sp ?? 0x111111, vertexColors: !!o.v, side: o.d ? THREE.DoubleSide : THREE.FrontSide }), o.t);
+const M = stuff; export const mats = { steel: M(0xb8c0cc, { s: 80, sp: 0xffffff }), steel2: M(0x7c8492, { s: 60, sp: 0xb0b8c8 }), edge: M(0xf2f5fc, { s: 120, sp: 0xffffff }), gun: M(0x5c6184, { s: 40, sp: 0x808898 }), dark: M(0x3a3c56, { s: 50, sp: 0x888898 }), black: M(0x22222e, { s: 30, sp: 0x555555 }), wood: M(0x8a5030, { s: 26, sp: 0x443322 }), wood2: M(0x5a3220, { s: 20, sp: 0x332211 }), red: M(0xc8202f, { s: 40, sp: 0x884444 }), gold: M(0xe8b040, { s: 90, sp: 0xffe8b0 }), gold2: M(0xb07c2c, { s: 70, sp: 0xd8b070 }), white: M(0xf2ede2), tan: M(0xd89048), ash: M(0x8a8684), pink: M(0xf078a8, { s: 60, sp: 0xffd0e0 }), pink2: M(0xb84c80, { s: 50, sp: 0xd090b0 }), green: M(0x58c060, { s: 40, sp: 0x88aa88 }), voidc: M(0x4a2c88, { s: 90, sp: 0xc080ff }), void2: M(0x2c1a58, { s: 70, sp: 0x8050c0 }), fade: M(0xffffff, { s: 60, sp: 0x484850, v: 1 }), cash: M(0x78a870), olive: M(0x6a7448, { s: 24, sp: 0x333322 }) };
 export const grp = (...c) => { const g = new THREE.Group(); c.forEach(x => g.add(x)); return g }, at = (e, x, y, z, a = 0, b = 0, c = 0) => { e.position.set(x, y, z); e.rotation.set(a, b, c); return e };
 export const cy = (r0, r1, h, n, m, x = 0, y = 0, z = 0, a = 0, b = 0, c = 0) => at(new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, n), mats[m] || m), x, y, z, a, b, c);
 /* a side profile in (forward, up) with bevelled edges, turned so its plane is Y/Z */
@@ -39,7 +39,7 @@ export const WEAPONS = {
   },
   // open frame with a fluted cylinder you can see through, ribbed barrel, red front sight, plow grip
   revolver(f) {
-    const G = f === 'gold', s = G ? 'gold' : 'steel', s2 = G ? 'gold2' : 'steel2', w = G ? 'white' : 'wood', dg = grp(along(.0255, .0255, -.03, .03, 0, 18, s)); for (let i = 0; i < 6; i++) { const a = i / 6 * T, b = a + T / 12; dg.add(along(.0062, .0062, .024, .0308, sin(a) * .0158, 8, 'black', cos(a) * .0158), along(.0066, .0066, -.0312, -.02, sin(a) * .0158, 8, 'gold', cos(a) * .0158), along(.006, .006, -.004, .0304, sin(b) * .0262, 8, 'dark', cos(b) * .0262)) } dg.position.y = .012; const sw = grp(dg); sw.position.set(0, .05, -.081);
+    const G = f === 'gold', s = G ? 'gold' : 'steel', s2 = G ? 'gold2' : 'steel2', w = G ? 'white' : 'wood', dg = grp(along(.0255, .0255, -.03, .03, 0, 18, s)); for (let i = 0; i < 6; i++) { const a = i / 6 * T, b = a + T / 12; dg.add(along(.0062, .0062, .024, .0308, sin(a) * .0158, 8, 'black', cos(a) * .0158), along(.0066, .0066, -.0312, -.02, sin(a) * .0158, 8, 'gold', cos(a) * .0158), along(.006, .006, -.004, .0304, sin(b) * .0262, 8, 'dark', cos(b) * .0262)) } dg.position.y = .012; dg.userData.drum = 1; const sw = grp(dg); sw.position.set(0, .05, -.081);
     const rib = [0, 1, 2, 3].map(i => bx(.137 + i * .042, .092, .137 + i * .042 + .031, .1045, .0085, s2));
     const g = grp(plate([[-.036, .066], [-.03, .044], [-.008, .02], [.046, .02], [.046, .1], [-.008, .1], [-.028, .09]], .025, s, { b: .005 }), plate([[.04, .089], [.13, .089], [.13, .101], [.04, .101]], .017, s, { b: .003 }), plate([[.04, .02], [.118, .02], [.128, .03], [.128, .036], [.04, .034]], .017, s, { b: .003 }), plate([[.114, .024], [.138, .034], [.138, .101], [.114, .101]], .024, s2, { b: .004 }),
       along(.0142, .0142, .136, .3, .081, 10, s), ...rib, plate([[.136, .05], [.252, .054], [.268, .072], [.136, .074]], .0165, s2, { b: .004 }), along(.0168, .0168, .294, .31, .081, 10, s2), along(.0092, .0092, .3, .3112, .081, 10, 'black'),
@@ -59,7 +59,7 @@ export const WEAPONS = {
       plate([[-.034, .044], [.026, .04], [.021, .012], [.012, -.03], [.0, -.083], [-.041, -.073], [-.034, -.034], [-.029, .0], [-.034, .022], [-.052, .037], [-.048, .046]], .0265, b, { b: .009 }), plate([[-.022, .02], [.014, .018], [.005, -.026], [-.005, -.07], [-.034, -.063], [-.027, -.028]], .0295, gp, { b: .004 }), ...[0, 1, 2].flatMap(r => [0, 1].map(c => bx(-.018 + c * .0125 - r * .0055, .001 - r * .0195, -.0115 + c * .0125 - r * .0055, .0085 - r * .0195, .0305, b))),
       plate([[.02, .036], [.083, .036], [.085, .004], [.078, -.006], [.022, -.006], [.022, .001], [.072, .001], [.077, .008], [.076, .03], [.02, .03]], .0115, b, { b: .0012 }), plate([[.034, .034], [.043, .034], [.046, .018], [.042, .006], [.036, .012]], .0078, 'steel', { b: .0015 }),
       plate([[-.045, .066], [-.047, .083], [-.062, .09], [-.07, .084], [-.058, .074], [-.054, .06]], .0085, 'black', { b: .002 }), bx(-.03, .044, -.008, .05, .0285, 'steel2'), bx(.024, .043, .062, .0478, .0262, 'steel2'), pin(.0036, .0272, .03, .025, 'steel'), mag);
-    g.parts = (p, q) => { slide.position.z = p; mag.position.set(0, -q, q * .22) }; g.muzzle = V(0, .068, -.23); return g;
+    g.parts = (p, q) => { slide.position.z = p; mag.position.set(0, -q, q * .22) }; g.muzzle = V(0, .068, -.23); g.slide = slide; g.mag = mag; return g;
   },
   // stubby two-tone body: rail, vented shroud, curved magazine, side charging handle, foregrip, short stock
   smg(f) {
@@ -74,7 +74,7 @@ export const WEAPONS = {
       pin(.0052, .02, .15, .078, 'steel', -.024), pin(.0088, .012, .15, .078, 'black', -.036), pin(.0072, .034, -.012, .043, 'red', 0), bx(.06, .064, .118, .08, .0352, 'black'),
       plate([[-.062, .086], [-.078, .08], [-.078, .054], [-.062, .046]], .026, 'black', { b: .004 }), pin(.0062, .038, -.056, .07, 'steel'),
       plate([[.236, .052], [.282, .052], [.274, .022], [.276, -.03], [.268, -.046], [.246, -.046], [.24, -.03], [.243, .022]], .027, 'black', { b: .01 }));
-    g.parts = q => { mag.position.y = -q * .3 }; g.muzzle = V(0, .066, -.41); g.fore = V(0, -.004, -.259); return g;
+    g.parts = q => { mag.position.y = -q * .3 }; g.muzzle = V(0, .066, -.41); g.fore = V(0, -.004, -.259); g.mag = mag; return g;
   },
   // lever-action: side-plated receiver, barrel over magazine tube with bands, grooved fore-end, big loop, cut-down stock
   shotgun(f) {

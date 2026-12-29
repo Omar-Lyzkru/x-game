@@ -10,7 +10,7 @@ renderer.autoClear = false; renderer.info.autoReset = false; renderer.shadowMap.
 /* light falls in flat bands, as if painted on a cel: lit, half lit and shade. Hands and what they hold do their own (ink.js) */
 { const C = THREE.ShaderChunk, band = '\n#ifndef NOCEL\ndotNL = smoothstep(.02,.07,dotNL)*(.74+.26*smoothstep(.5,.56,dotNL));\n#endif\n', line = 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );'; for (const k of ['lights_lambert_pars_fragment', 'lights_phong_pars_fragment']) C[k] = C[k].replace(line, line + band); C.lights_pars_begin = C.lights_pars_begin.replace('float hemiDiffuseWeight = 0.5 * dotNL + 0.5;', 'float hemiDiffuseWeight = 0.5 * dotNL + 0.5;\n#ifndef NOCEL\nhemiDiffuseWeight = .22+.4*smoothstep(.34,.4,hemiDiffuseWeight)+.38*smoothstep(.72,.78,hemiDiffuseWeight);\n#endif') }
 export const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(75, 1, .08, 1200); cam.rotation.order = 'YXZ';
-export const tcam = new THREE.PerspectiveCamera(75, 1, .08, 1200), lens = { cam, third: false }; // cam is where your eyes are. lens.cam is where the picture is taken from
+export const tcam = new THREE.PerspectiveCamera(75, 1, .08, 1200), lens = { cam, third: false, scene: null }; // cam is where your eyes are. lens.cam is where the picture is taken from, lens.scene what it is taken of (none: the world)
 export const vmScene = new THREE.Scene(), vmCam = new THREE.PerspectiveCamera(58, 1, .01, 10);
 scene.matrixWorldAutoUpdate = true; scene.fog = new THREE.Fog(0xffffff, 60, 250);
 export const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(), flash = new THREE.PointLight(0xffb050, 0, 24, 1.4), alarm = new THREE.PointLight(0xff2020, 0, 40, 1);
@@ -111,6 +111,8 @@ export function stream(px, pz) {
   for (const k of chunks.values()) { const d = hypot(k.cx * CS + 32 - px, k.cz * CS + 32 - pz); if (k.det) k.det.visible = d < 135; if (k.mesh) k.mesh.castShadow = d < 125 }
 }
 export const readyAround = (px, pz, r) => { const cx = floor(px / CS), cz = floor(pz / CS); let n = 0, t = 0; for (let j = -r; j <= r; j++)for (let i = -r; i <= r; i++) { t++; if (chunks.has(key(cx + i, cz + j))) n++ } return n / t };
+/* a lamp that somebody puts down, such as a campfire. Returns what takes it away again */
+export function addLamp(l, s = 0) { const cx = floor(l.x / CS), cz = floor(l.z / CS), at = (x, z) => chunks.get(key(x, z)), k = at(cx, cz), h = { x: l.x, y: l.y, z: l.z, c: l.c, s }, fresh = () => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const q = at(cx + i, cz + j); if (q) lamps.gather(q, at) } haloAt = '' }; if (!k) return () => { }; k.lamps.push(l); if (s) k.halos.push(h); fresh(); return () => { let i = k.lamps.indexOf(l); if (i >= 0) k.lamps.splice(i, 1); i = k.halos.indexOf(h); if (i >= 0) k.halos.splice(i, 1); fresh() } }
 export function resetWorld(seed) { worldId++; for (const k of [...chunks.values()]) remove(k); pending.clear(); arrivals.length = 0; order = []; lastC = ''; dyn.length = 0; G.seed = seed; const s = strSeed(seed); setSeed(s); for (const w of workers) w.postMessage({ seed: s }) }
 /* nearest place of each kind to the origin */
 export function findStart(kind) {
@@ -144,6 +146,6 @@ let frame = 0;
 export function draw(hands, focus) {
   const p = focus || cam.position, s = 140 / 2048 * 4, D = sky.material.uniforms.d.value; if (!(frame++ & 1)) { sun.target.position.set(Math.round(p.x / s) * s, Math.round(p.y / s) * s, Math.round(p.z / s) * s); sun.position.copy(sun.target.position).addScaledVector(D, 150); renderer.shadowMap.needsUpdate = true }
   sky.position.copy(lens.cam.position); sky.material.uniforms.t.value = G.time; post.uniforms.time.value = G.time;
-  renderer.info.reset(); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, lens.cam); if (hands && !lens.third) { renderer.shadowMap.needsUpdate = false; renderer.getContext().depthRange(0, .05); renderer.render(vmScene, vmCam) } renderer.getContext().depthRange(0, 1); post.uniforms.fov.value.set(tan(lens.cam.fov * PI / 360), tan(vmCam.fov * PI / 360)); renderer.setRenderTarget(flat); renderer.render(postScene, postCam); renderer.setRenderTarget(null); renderer.render(aaScene, postCam);
+  renderer.info.reset(); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(lens.scene || scene, lens.cam); if (hands && !lens.third && !lens.scene) { renderer.shadowMap.needsUpdate = false; renderer.getContext().depthRange(0, .05); renderer.render(vmScene, vmCam) } renderer.getContext().depthRange(0, 1); post.uniforms.fov.value.set(tan(lens.cam.fov * PI / 360), tan(vmCam.fov * PI / 360)); renderer.setRenderTarget(flat); renderer.render(postScene, postCam); renderer.setRenderTarget(null); renderer.render(aaScene, postCam);
 }
 export const tick = dt => { clock = (clock + dt / DAYLEN) % 1; daylight() };
