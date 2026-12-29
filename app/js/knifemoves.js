@@ -38,6 +38,7 @@ const make = (l, cuts, draw, trick, o = {}) => ({ knife: 1, hand: [.262, -.205, 
 const F = p => ({ draw: p, look: look(3.4, { p: [1.62, 0, 1.76, -PI, 2.02, -PI, 2.18, 0] }, [1.75, 'click', 2.17, 'clack']) }), big = { look: look(3.6) };
 /* l: how far the tip is from the guard */
 export const MOVES = {
+  switchblade: make(.182, STAB, spring, [snap, twirl, shut, toss(2)], F(spring)),
   classic: make(.226, SLICE, rise, [toss(1), twirl, under]), bayonet: make(.218, STAB, rise, [toss(2), wheel, under]), gut: make(.144, SLICE, whirl, [toss(2), twirl, wheel]), huntsman: make(.216, SLICE, rise, [toss(1), under, wheel]), ursus: make(.168, SLICE, whirl, [twirl, toss(2), under]), paracord: make(.186, SLICE, rise, [toss(2), twirl, wheel]), survival: make(.206, STAB, rise, [under, toss(1), wheel]),
   flip: make(.182, SLICE, flick, [snap, shut, toss(2)], F(flick)), falchion: make(.19, SLICE, flick, [shut, snap, twirl], F(flick)), nomad: make(.164, SLICE, flick, [snap, toss(2), shut], F(flick)), navaja: make(.142, SLICE, flick, [snap, shut, twirl], F(flick)), stiletto: make(.196, STAB, spring, [snap, twirl, shut], F(spring)),
   bowie: make(.262, CHOP, heave, [toss(1, 1.6), under, wheel], big), kukri: make(.23, CHOP, heave, [toss(1, 1.6), wheel, under], big), machete: make(.326, CHOP, heave, [toss(1, 1.6), wheel], big),

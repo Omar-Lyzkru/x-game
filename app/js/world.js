@@ -1,7 +1,7 @@
 // Renderer, pixel textures, sky and day cycle, and streaming of the endless world.
 import * as THREE from '../lib/three.module.min.js';
-import { T, PI, sin, cos, abs, min, max, floor, ceil, sqrt, hypot, sign, clamp, mix, smooth, rng, hash, setSeed, strSeed, hAt, topOf, cityField, peakField, CS, CN, CC, L } from './util.js';
-import { glowAt } from './sites.js'; import { opt, G } from './state.js'; import * as lamps from './lamps.js'; import { tiles, S as TS, N as TN } from './paint.js';
+import { T, PI, sin, cos, abs, min, max, floor, ceil, sqrt, hypot, sign, clamp, mix, smooth, rng, hash, setSeed, strSeed, hAt, topOf, cityField, peakField, river, wet, waterAt, WL, DRY, CS, CN, CC, L } from './util.js';
+import { glowAt } from './sites.js'; import { opt, G } from './state.js'; import * as lamps from './lamps.js'; import { waterMesh, uSky } from './sheet.js'; import { tiles, S as TS, N as TN } from './paint.js';
 export { THREE };
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -18,7 +18,7 @@ sun.castShadow = opt.shadow; sun.shadow.mapSize.set(2048, 2048); Object.assign(s
 scene.add(hemi, sun, sun.target, flash, alarm);
 const vHemi = new THREE.HemisphereLight(), vSun = new THREE.DirectionalLight(); export const vFlash = new THREE.PointLight(0xffa040, 0, 3, 1.2); vmScene.add(vHemi, vSun, vFlash); vFlash.position.set(.1, 0, -1); vSun.position.set(-.5, 1, .75);
 
-export const uNight = { value: 0 }, under = { k: 0 }; // under: 1 when you are below ground
+export const uNight = { value: 0 }, sun0 = { k: 0, flash: 0 }, dive = { k: 0 }, under = { k: 0 }; // under: 1 when you are below ground
 const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthTexture: new THREE.DepthTexture(4, 4, THREE.FloatType) });
 export const post = new THREE.ShaderMaterial({
   uniforms: { t: { value: rt.texture }, res: { value: new THREE.Vector2() }, rush: { value: 0 }, time: { value: 0 }, tint: { value: 0 }, pane: { value: new THREE.Vector4() }, glow: lamps.uLamp, z: { value: rt.depthTexture }, fov: { value: new THREE.Vector2(1, 1) }, ink: { value: 1 }, hi: { value: new THREE.Vector2() }, steps: { value: 32 } }, depthTest: false,
@@ -49,24 +49,24 @@ addEventListener('resize', resize);
 
 /* ---------- the drawn tiles, in one array texture ---------- */
 export function makeTextures() { const t = new THREE.DataArrayTexture(tiles(), TS, TS, TN); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = min(8, renderer.capabilities.getMaxAnisotropy()); t.generateMipmaps = true; t.onUpdate = () => { t.image.data = null }; t.needsUpdate = true; uTex.value = t }
-const uTex = { value: null }, uWind = { value: 0 }, AIR = 'bool air=ly>7.5&&ly<8.5||ly>19.5&&ly<23.5;' /* leaves, straw and branches: pictures with holes */;
+export const uSoak = { value: 0 }; const uTex = { value: null }, uWind = { value: 0 }, AIR = 'bool air=ly>7.5&&ly<8.5||ly>19.5&&ly<23.5;' /* leaves, straw and branches: pictures with holes */;
 /* shadows with the same holes in them */
 const holes = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); holes.onBeforeCompile = s => { s.uniforms.uTex = uTex; s.vertexShader = 'attribute vec2 tuv;attribute vec4 lay;varying vec2 vT;varying float vY;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvT=tuv;vY=lay.x;'); s.fragmentShader = 'uniform sampler2DArray uTex;varying vec2 vT;varying float vY;\n' + s.fragmentShader.replace('#include <map_fragment>', `float ly=floor(vY+.5);${AIR}if(air&&texture(uTex,vec3(vT,ly)).a<.3)discard;`) };
 const worldMaterial = (side, set) => { const m = new THREE.MeshLambertMaterial({ vertexColors: true, side, shadowSide: THREE.DoubleSide });
-  m.onBeforeCompile = s => { Object.assign(s.uniforms, { uTex, uNight, uWind }, lamps.lampUniforms(set));
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, { uTex, uNight, uWind, uSoak }, lamps.lampUniforms(set));
     s.vertexShader = lamps.chunkVertex.head + 'attribute vec2 tuv;attribute vec4 lay;varying vec2 vT;varying vec4 vL;uniform float uWind;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nif(lay.x>19.5&&lay.x<23.5){float sw=(lay.x<20.5?tuv.y*.09:.05)*(sin(uWind*1.3+position.x*.45+position.z*.3)+.5*sin(uWind*3.1+position.x*1.7+position.y));transformed.x+=sw;transformed.z+=sw*.5;}').replace('#include <color_vertex>', 'vColor=vec4(color.rgb*color.rgb,1.);').replace('#include <project_vertex>', '#include <project_vertex>\nvT=tuv;vL=vec4(lay.x,lay.yzw/255.);' + lamps.chunkVertex.body);
-    s.fragmentShader = lamps.chunkFragment.head + 'uniform sampler2DArray uTex;uniform float uNight;varying vec2 vT;varying vec4 vL;\n' + s.fragmentShader
+    s.fragmentShader = lamps.chunkFragment.head + 'uniform sampler2DArray uTex;uniform float uNight,uSoak;varying vec2 vT;varying vec4 vL;\n' + s.fragmentShader
       .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a=1.;')
       .replace('#include <map_fragment>', `float ly=floor(vL.x+.5);vec3 tnt=vColor.rgb;${AIR}bool leafy=air||ly>13.5&&ly<14.5;if(vL.y+vL.z>.0){float r=lnoise(vLP.xz*1.3+vLP.y)*.75+lnoise(vLP.xz*4.1-vLP.y*2.)*.25-.5;if(vL.z+r*.5>.5){ly=10.;tnt=vec3(.86,.9,.97);}else if(vL.y+r*.45>.5){ly=2.;tnt=vec3(.3,.27,.27);}}
-vec4 tx=texture(uTex,vec3(vT,ly),air?-1.4:-.5);if(tx.a<.3)discard;if(!leafy&&ly!=15.&&ly!=16.){vec2 wq=vLP.xz*.31+vLP.y*vec2(.23,-.17);float wear=lnoise(wq)*.6+lnoise(wq*3.7+7.)*.4;tnt*=.72+.5*wear;}diffuseColor.rgb*=tx.rgb*tnt;`).replace('#include <color_fragment>', '')
+vec4 tx=texture(uTex,vec3(vT,ly),air?-1.4:-.5);if(tx.a<.3)discard;if(!leafy&&ly!=15.&&ly!=16.){vec2 wq=vLP.xz*.31+vLP.y*vec2(.23,-.17);float wear=lnoise(wq)*.6+lnoise(wq*3.7+7.)*.4;tnt*=.72+.5*wear;}if(uSoak>.01&&vL.w<.5&&ly!=15.&&ly!=16.)tnt*=1.-uSoak*(vLN.y>.4?.36:.16);diffuseColor.rgb*=tx.rgb*tnt;`).replace('#include <color_fragment>', '')
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif(leafy)normal=normalize(vNormal);')
-      .replace('#include <emissivemap_fragment>', `float em=1.-smoothstep(.55,.95,tx.a);if(ly>14.5&&ly<16.5)totalEmissiveRadiance+=vColor.rgb*tx.rgb*.95;else if(ly>18.5&&ly<19.5)totalEmissiveRadiance+=tx.rgb*uNight*.05;else if(ly==5.||ly==12.){vec2 k=floor(vT*vec2(ly>10.?4.:2.,1.));float r=fract(sin(dot(k,vec2(12.98,78.23)))*43758.5);r=fract(r+lhash(floor(vLP.xz*.045+.5)+floor(vLP.y*.25))*.7);totalEmissiveRadiance+=em*max(uNight-.35,0.)*step(ly>10.?.9:.83,r)*(ly>10.?.35:.85)*(.45+.55*tx.b/max(tx.r,.01))*(.55+tx.r*2.2)*(r>.985?vec3(.62,.16,.5):r>.965?vec3(.42,.6,.62):vec3(1.,.56,.2));}\n${lamps.chunkFragment.body}`) }; return m };
+      .replace('#include <emissivemap_fragment>', `float em=1.-smoothstep(.55,.95,tx.a);if(ly>14.5&&ly<16.5)totalEmissiveRadiance+=vColor.rgb*tx.rgb*.95;else if(ly>18.5&&ly<19.5)totalEmissiveRadiance+=tx.rgb*uNight*.05;else if(ly==5.||ly==12.){vec2 k=floor(vT*vec2(ly>10.?4.:2.,1.));float r=fract(sin(dot(k,vec2(12.98,78.23)))*43758.5);r=fract(r+lhash(floor(vLP.xz*.045+.5)+floor(vLP.y*.25))*.7);totalEmissiveRadiance+=em*max(uNight-.35,0.)*step(ly>10.?.9:.83,r)*(ly>10.?.35:.85)*(.45+.55*tx.b/max(tx.r,.01))*(.55+tx.r*2.2)*(r>.985?vec3(.62,.16,.5):r>.965?vec3(.42,.6,.62):vec3(1.,.56,.2));}\n${lamps.chunkFragment.body}\n/* rain leaves puddles that mirror the sky */if(uSoak>.01&&ln.y>.95&&(ly==6.||ly==4.)&&vL.w<.5){vec2 pq=floor(vLP.xz*14.)/14.;float pd=smoothstep(.5,.6,lnoise(pq*.37)*.72+lnoise(pq*1.9)*.28)*uSoak,fr=1.-abs(normalize(vLV).y);diffuseColor.rgb*=1.-pd*.45;totalEmissiveRadiance+=uHaze*pd*(.03+.34*fr*fr*fr*fr);}`) }; return m };
 scene.add(lamps.halos);
 
 /* ---------- sky and day cycle ---------- */
 export const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 24, 16), new THREE.ShaderMaterial({
-  side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, s: { value: new THREE.Color() }, d: { value: V() }, n: uNight, t: { value: 0 } },
-  vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  side: THREE.BackSide, depthWrite: false, uniforms: { a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, s: { value: new THREE.Color() }, d: { value: V() }, n: uNight, t: { value: 0 } },
+  vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=(projectionMatrix*modelViewMatrix*vec4(position,1.)).xyww;}', // as far away as can be, and drawn after the world, so only the part you see is worked out
   fragmentShader: `varying vec3 p;uniform vec3 a,b,s,d;uniform float n,t;float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5);}float ns(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 float fb(vec2 q){float a=.5,o=0.;for(int i=0;i<5;i++){o+=ns(q)*a;q=mat2(1.6,1.2,-1.2,1.6)*q+3.1;a*=.5;}return o;}
 void main(){vec3 r=normalize(p);float y=max(r.y,0.),N=min(n,1.),g=max(dot(r,d),0.),low=1.-smoothstep(.1,.62,d.y);vec3 c=mix(b,a,smoothstep(0.,.62,pow(y,.62)));
@@ -78,7 +78,7 @@ vec2 z=normalize(r.xz);float h1=.02+.11*pow(ns(z*2.6+5.),1.5)+.012*ns(z*17.),h2=
 vec3 f1=mix(b,a*vec3(.72,.74,.9),.34),f2=mix(b,a*vec3(.5,.5,.62),.5),f3=mix(b,vec3(.05,.045,.05),mix(.42,.6,N));c=mix(c,mix(b,f1,.35+.65*smoothstep(0.,h1,r.y)),m1);c=mix(c,mix(b,f2,.3+.7*smoothstep(0.,h2,r.y)),m2);c=mix(c,mix(b,f3,.35+.65*smoothstep(-.004,h3,r.y)),m3);
 if(n>.7&&r.y<h2&&r.y>.001){vec2 u=vec2(atan(r.z,r.x)*330.,r.y*330.),i=floor(u);float o=h(i),T=step(.42,ns(z*4.+3.));vec2 w2=abs(fract(u)-.5);c+=T*step(.93,o)*step(max(w2.x*1.4,w2.y),.32)*(n-.6)*1.5*(o>.992?vec3(.7,.05,.04):o>.985?vec3(.25,.4,.6):vec3(.8,.5,.2));}
 if(n>.7&&r.y>h1){vec2 u=r.xz/(y+.3)*60.,m=floor(u);float o=h(m);c+=step(.988,o)*(1.-k)*(n-.6)*.9*smoothstep(.2,.05,length(fract(u)-.5));}gl_FragColor=vec4(c,1.);}` }));
-sky.onBeforeRender = () => renderer.getContext().depthRange(.05, 1); sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
+sky.renderOrder = 10; sky.frustumCulled = false; scene.add(sky); renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.z - b.z || a.id - b.id); // near things first: they hide what is behind them
 const DAY = [ // t is the point in the cycle, 0 to 1
   { t: 0, top: 0x767c94, hor: 0xd2bdbc, sun: 0xffd9b8, si: 2.2, amb: 2.5, sky: 0xc4c0d2, gr: 0x94867a, dir: [.75, .36, .3], n: .15 },
   { t: .2, top: 0x7c829c, hor: 0xc4c0cc, sun: 0xffedd6, si: 2.4, amb: 2.8, sky: 0xc6c6d4, gr: 0x9a8c7e, dir: [.45, .8, .3], n: 0 },
@@ -92,9 +92,12 @@ export function daylight() {
   const n = DAY.length; let i = n - 1; for (let j = 0; j < n; j++)if (clock >= DAY[j].t) i = j; const A = DAY[i], B = DAY[(i + 1) % n], span = ((B.t - A.t) + 1) % 1, k = clamp((clock - A.t) / span, 0, 1), u = sky.material.uniforms, m = q => mix(A[q], B[q], k);
   lc(u.a.value, A.top, B.top, k); lc(u.b.value, A.hor, B.hor, k); lc(u.s.value, A.sun, B.sun, k); lc(scene.fog.color, A.hor, B.hor, k); lc(sun.color, A.sun, B.sun, k); lc(hemi.color, A.sky, B.sky, k); lc(hemi.groundColor, A.gr, B.gr, k);
   const U = under.k, gw = glowAt(cam.position.x, cam.position.z) * (1 - U), N = mix(m('n'), 1.3, U); lamps.night(N); const town = smooth(.4, .62, max(cityField(cam.position.x, cam.position.z))) * lamps.uLamp.value; u.b.value.lerp(cA.set(0x3a2628), town * .5); if (gw > 0) u.b.value.lerp(cA.set(N > .6 ? 0x3a3f8a : 0x9ab8d0), gw * .6); if (U > 0) u.b.value.lerp(cA.set(0x081018), U); /* mist among the mushrooms, darkness underground */ scene.fog.color.copy(u.b.value); lamps.uHaze.value.copy(u.b.value);
-  sun.intensity = m('si') * (1 - U); hemi.intensity = m('amb') * mix(1, .3, U); uNight.value = N; u.d.value.set(mix(A.dir[0], B.dir[0], k), mix(A.dir[1], B.dir[1], k), mix(A.dir[2], B.dir[2], k)).normalize();
+  const gl = sun0.k * (1 - U), dim = N > .9 ? .1 : .34; if (gl > 0) { cB.set(0x7d8288).multiplyScalar(mix(1, .1, smooth(.3, 1.1, N))); u.a.value.lerp(cB, gl * .85); u.b.value.lerp(cB.multiplyScalar(1.22), gl * .8); u.s.value.multiplyScalar(1 - gl * .85); scene.fog.color.copy(u.b.value); lamps.uHaze.value.copy(u.b.value); hemi.color.lerp(cB.set(0xb4bcc4), gl * .6) } // a grey lid of cloud
+  sun.intensity = m('si') * (1 - U) * (1 - gl * .8); hemi.intensity = m('amb') * mix(1, .3, U) * (1 - gl * dim) + sun0.flash * 3; uNight.value = N; u.d.value.set(mix(A.dir[0], B.dir[0], k), mix(A.dir[1], B.dir[1], k), mix(A.dir[2], B.dir[2], k)).normalize();
   vHemi.color.copy(hemi.color); vHemi.groundColor.copy(hemi.groundColor); vHemi.intensity = max(.85, hemi.intensity); vSun.color.copy(sun.color); vSun.intensity = max(.8, sun.intensity * .95); const h = lamps.atPlayer(cam.position, chunks, G.time, key), hs = min(1, max(...h)); if (hs > .02) { cA.setRGB(h[0], h[1], h[2]).multiplyScalar(1 / max(...h)); vHemi.color.lerp(cA, hs * .45); vSun.color.lerp(cA, hs * .3); vHemi.intensity += hs * .8 } // hands pick up nearby lamps but never get darker
-  scene.fog.near = opt.view * mix(.1, .16, N > 1 ? 1 : 0); scene.fog.far = opt.view * .98; uWind.value = G.time;
+  scene.fog.near = opt.view * mix(.1, .16, N > 1 ? 1 : 0); scene.fog.far = opt.view * mix(.98, .7, gl); uWind.value = G.time;
+  uSky.a.value.copy(u.a.value); uSky.s.value.copy(u.s.value).multiplyScalar(1 - U); uSky.d.value.copy(u.d.value); uSky.lit.value.copy(hemi.color).multiplyScalar(hemi.intensity * .3).add(cA.copy(sun.color).multiplyScalar(sun.intensity * .22)); uSky.t.value = G.time; uSky.fog.value.set(scene.fog.near, scene.fog.far);
+  const c = lens.cam.position; dive.k = c.y < WL - .03 && level(c.x, c.z) > DRY ? 1 : 0; if (dive.k) { cA.copy(uSky.lit.value); cA.setRGB(cA.r * .062, cA.g * .076, cA.b * .046); lamps.uHaze.value.copy(cA); u.a.value.copy(cA); u.b.value.copy(cA); u.s.value.setScalar(0); scene.fog.color.copy(cA); scene.fog.near = -1; scene.fog.far = 13 } // under water: brown-green, and you see a few metres
 }
 
 /* ---------- streaming ---------- */
@@ -107,8 +110,8 @@ function mesh(d, mat, k, airy) { const g = new THREE.BufferGeometry(); g.setAttr
 const arrivals = []; let haloAt = '';
 function receive(k) { const id = key(k.cx, k.cz); if (k.world !== worldId) return; arrivals.push(k) }
 const wireMat = new THREE.LineBasicMaterial({ color: 0x2a2230 }); // power lines are drawn as lines too, so they never break up far away
-function install(k) { const id = key(k.cx, k.cz); pending.delete(id); if (chunks.has(id)) return; k.lp = lamps.lampSet(); k.mesh = k.main && mesh(k.main, worldMaterial(k.leafy ? THREE.DoubleSide : THREE.FrontSide, k.lp), k, k.leafy); k.det = k.detail && mesh(k.detail, worldMaterial(THREE.DoubleSide, k.lp), k); k.main = k.detail = null; if (k.wires?.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(k.wires, 3)); g.computeBoundingSphere(); k.lines = new THREE.LineSegments(g, wireMat); scene.add(k.lines); k.wires = null } chunks.set(id, k); const at = (x, z) => chunks.get(key(x, z)); for (let j = -1; j <= 1; j++)for (let i = -1; i <= 1; i++) { const q = at(k.cx + i, k.cz + j); if (q) lamps.gather(q, at) } haloAt = ''; for (const f of hooks.add) f(k) }
-function remove(k) { if (k.lines) { scene.remove(k.lines); k.lines.geometry.dispose() } for (const m of [k.mesh, k.det]) if (m) { scene.remove(m); m.geometry.dispose(); m.material.dispose() } for (const f of hooks.drop) f(k); chunks.delete(key(k.cx, k.cz)) }
+function install(k) { const id = key(k.cx, k.cz); pending.delete(id); if (chunks.has(id)) return; k.lp = lamps.lampSet(); k.mesh = k.main && mesh(k.main, worldMaterial(k.leafy ? THREE.DoubleSide : THREE.FrontSide, k.lp), k, k.leafy); k.det = k.detail && mesh(k.detail, worldMaterial(THREE.DoubleSide, k.lp), k); k.main = k.detail = null; if (k.water) { k.wave = waterMesh(k); scene.add(k.wave); k.water = null } if (k.wires?.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(k.wires, 3)); g.computeBoundingSphere(); k.lines = new THREE.LineSegments(g, wireMat); scene.add(k.lines); k.wires = null } chunks.set(id, k); const at = (x, z) => chunks.get(key(x, z)); for (let j = -1; j <= 1; j++)for (let i = -1; i <= 1; i++) { const q = at(k.cx + i, k.cz + j); if (q) lamps.gather(q, at) } haloAt = ''; for (const f of hooks.add) f(k) }
+function remove(k) { if (k.lines) { scene.remove(k.lines); k.lines.geometry.dispose() } for (const m of [k.mesh, k.det, k.wave]) if (m) { scene.remove(m); m.geometry.dispose(); m.material.dispose() } for (const f of hooks.drop) f(k); chunks.delete(key(k.cx, k.cz)) }
 export function stream(px, pz) {
   const cx = floor(px / CS), cz = floor(pz / CS), c = key(cx, cz), r = ceil(opt.view / CS), all = !G.loaded; if (haloAt !== c) { haloAt = c; lamps.placeHalos(chunks, cx, cz) }
   for (let i = 0; arrivals.length && (all || i < (arrivals.length > 5 ? 2 : 1)); i++) install(arrivals.shift());
@@ -122,11 +125,16 @@ export function addLamp(l, s = 0) { const cx = floor(l.x / CS), cz = floor(l.z /
 export function resetWorld(seed) { worldId++; for (const k of [...chunks.values()]) remove(k); pending.clear(); arrivals.length = 0; order = []; lastC = ''; dyn.length = 0; G.seed = seed; const s = strSeed(seed); setSeed(s); for (const w of workers) w.postMessage({ seed: s }) }
 /* nearest place of each kind to the origin */
 export function findStart(kind) {
+  if (kind === 'river') for (let i = 0; i < 9000; i++) { const a = i * 2.4, r = sqrt(i) * 30, x = cos(a) * r, z = sin(a) * r, q = river(x, z); if (q && q.e > .97 && q.w > 9 && abs(q.d - q.w - 9) < 3 && hAt(x, z) > WL + .8 && hAt(x, z) < WL + 5) return [x, z] }
   if (kind === 'mushrooms') for (let i = 0; i < 20000; i++) { const a = i * 2.4, r = sqrt(i) * 90, x = floor(cos(a) * r / CS) * CS + 32, z = floor(sin(a) * r / CS) * CS + 32; if ([-64, 0, 64].every(u => glowAt(x + u, z) > .8 && glowAt(x, z + u) > .8)) return [x, z] }
-  for (let i = 0; i < 6000; i++) { const a = i * 2.4, r = sqrt(i) * 34, cx = floor(cos(a) * r / CS), cz = floor(sin(a) * r / CS), x = cx * CS, z = cz * CS, c = max(cityField(x + 32, z + 32)), p = peakField(x + 32, z + 32); const q = [0, 64].every(u => [0, 64].every(v => cityField(x + u, z + v) > .61)); if (kind === 'city' ? q : c < .36 && (kind === 'mountains' ? p > .64 : p < .36)) return kind === 'city' ? [x, z] : [x + 32, z + 32] } return [0, 0];
+  for (let i = 0; i < 6000; i++) { const a = i * 2.4, r = sqrt(i) * 34, cx = floor(cos(a) * r / CS), cz = floor(sin(a) * r / CS), x = cx * CS, z = cz * CS, c = max(cityField(x + 32, z + 32)), p = peakField(x + 32, z + 32); const q = [0, 64].every(u => [0, 64].every(v => cityField(x + u, z + v) > .61)); if (kind === 'city' ? q : c < .36 && (kind === 'mountains' ? p > .64 : p < .36 && !wet(x + 32, z + 32, 12))) return kind === 'city' ? [x, z] : [x + 32, z + 32] } return [0, 0];
 }
 
 /* ---------- queries ---------- */
+/* how high the water stands over a spot. DRY where there is none */
+export const level = (x, z) => chunks.get(key(floor(x / CS), floor(z / CS)))?.wave ? waterAt(x, z) : DRY;
+/* where other people stand: they swim where it is deep */
+export const footing = (x, z) => max(terrain(x, z), level(x, z) - 1.34);
 export function terrain(x, z, out) {
   const cx = floor(x / CS), cz = floor(z / CS), c = chunks.get(key(cx, cz)); if (c ? c.city : false) { if (out) out.set(0, 1, 0); return 0 } if (c?.hole) for (const q of c.hole) if (x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1) { if (out) out.set(0, 1, 0); return q.y }
   const gx = (x - cx * CS) / CC, gz = (z - cz * CS) / CC, i = min(CN - 1, floor(gx)), j = min(CN - 1, floor(gz)), u = gx - i, v = gz - j, H = c?.h ? (a, b) => c.h[b * (CN + 1) + a] : (a, b) => hAt(cx * CS + a * CC, cz * CS + b * CC), a = H(i, j), d = H(i + 1, j + 1); let sx, sz;
@@ -152,6 +160,6 @@ let frame = 0;
 export function draw(hands, focus) {
   const p = focus || cam.position, s = 140 / 2048 * 4, D = sky.material.uniforms.d.value; if (!(frame++ & 1)) { sun.target.position.set(Math.round(p.x / s) * s, Math.round(p.y / s) * s, Math.round(p.z / s) * s); sun.position.copy(sun.target.position).addScaledVector(D, 150); renderer.shadowMap.needsUpdate = true }
   sky.position.copy(lens.cam.position); sky.material.uniforms.t.value = G.time; post.uniforms.time.value = G.time;
-  renderer.info.reset(); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(lens.scene || scene, lens.cam); if (hands && !lens.third && !lens.scene) { renderer.shadowMap.needsUpdate = false; renderer.getContext().depthRange(0, .05); renderer.render(vmScene, vmCam) } renderer.getContext().depthRange(0, 1); post.uniforms.fov.value.set(tan(lens.cam.fov * PI / 360), tan(vmCam.fov * PI / 360)); renderer.setRenderTarget(flat); renderer.render(postScene, postCam); renderer.setRenderTarget(null); renderer.render(aaScene, postCam);
+  renderer.info.reset(); renderer.setRenderTarget(rt); renderer.clear(); if (!lens.scene) renderer.getContext().depthRange(.05, 1); /* the nearest part is kept for the hands */ renderer.render(lens.scene || scene, lens.cam); if (hands && !lens.third && !lens.scene) { renderer.shadowMap.needsUpdate = false; renderer.getContext().depthRange(0, .05); renderer.render(vmScene, vmCam) } renderer.getContext().depthRange(0, 1); post.uniforms.fov.value.set(tan(lens.cam.fov * PI / 360), tan(vmCam.fov * PI / 360)); renderer.setRenderTarget(flat); renderer.render(postScene, postCam); renderer.setRenderTarget(null); renderer.render(aaScene, postCam);
 }
 export const tick = dt => { clock = (clock + dt / DAYLEN) % 1; daylight() };

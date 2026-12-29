@@ -37,7 +37,7 @@ export function nearBoard() { let b = null, m = 1.9; for (const k of chunks.valu
 export function takeBoard(d) { taken.add(idOf(d)); dirty = true; B.look = looks(d[5]); wear(); hopOn() }
 
 /* ---------- riding ---------- */
-export function hopOn() { if (P.ride) return; P.board = B; Object.assign(B, { yaw: P.yaw, vis: P.yaw, push: 0, flip: null, next: null, spin: 0, spinV: 0, grind: null, cd: 0, crouch: 0, line: [], pts: 0, bank: 0 }); P.slide = false; P.running = false; P.wall = null; snd.play('deck'); if (!B.told) { B.told = true; ui.toast('W pushes, Space ollies, F flips') } }
+export function hopOn() { if (P.ride || P.seat || P.swim) return; P.board = B; Object.assign(B, { yaw: P.yaw, vis: P.yaw, push: 0, flip: null, next: null, spin: 0, spinV: 0, grind: null, cd: 0, crouch: 0, line: [], pts: 0, bank: 0 }); P.slide = false; P.running = false; P.wall = null; snd.play('deck'); if (!B.told) { B.told = true; ui.toast('W pushes, Space ollies, F flips') } }
 export function hopOff() { if (!P.board) return; cash(); P.board = null; snd.play('deck') }
 export const boardKey = () => P.board ? hopOff() : hopOn();
 function bail() { const s = hypot(P.v.x, P.v.z), m = ride.clone(); drop(m, P.p.clone().add(V(0, .3, 0)), P.v.clone().multiplyScalar(1.1).add(V(rnd(-1, 1), 3, rnd(-1, 1))), { snd: 1, life: 6 }); P.board = null; B.line = []; B.pts = B.bank = 0; ui.trick('Bail', '', 2); P.v.multiplyScalar(.35); feel.kick(-.22, rnd(-.12, .12)); snd.play('punch'); if (s > 5) hurt(min(3 + s * .5, 12)) }

@@ -54,4 +54,4 @@ export function atPlayer(p, chunks, time, key) {
   if (time > next || time < next - 1) { next = time + .15; list = []; const cx = floor(p.x / CS), cz = floor(p.z / CS); for (let j = -1; j <= 1; j++)for (let i = -1; i <= 1; i++) { const k = chunks.get(key(cx + i, cz + j)); if (k) for (const l of k.lamps) list.push([hypot(l.x - p.x, l.y - p.y, l.z - p.z), l]) } list.sort((a, b) => a[0] - b[0]) }
   const cut = min(list[NL]?.[0] ?? 70, 70); out[0] = out[1] = out[2] = 0; let n = 0; for (const [, l] of list) { if (n >= NL) break; const d = hypot(l.x - p.x, l.y - p.y, l.z - p.z); put(near, n++, l, 0, 0, clamp((cut - d) / 8, 0, 1)); const a = max(1 - d / l.r, 0) ** 2 * l.i * uLamp.value, c = col(l.c); out[0] += c.r * a; out[1] += c.g * a; out[2] += c.b * a } near.uLN.value = n; return out;
 }
-export const night = n => { uLamp.value = smooth(.3, .95, n); uWet.value = smooth(.6, 1.1, n) };
+export const soaked = { k: 0 }; export const night = n => { uLamp.value = smooth(.3, .95, n); uWet.value = max(smooth(.6, 1.1, n), soaked.k * smooth(.3, .6, n) * 1.4) };

@@ -10,6 +10,7 @@ const SPEC = {
   pistol: { id: 'pistol', item: [0, .02, -.012, 0, 0, 0], local: [-.004, -.004, .03], turn: [-.2, -.62, 0], trigger: [-.004, .016, -.043], thumb: [-.15, .1, -1] },
   smg: { id: 'smg', item: [0, .025, -.012, 0, 0, 0], local: [0, -.026, .02], turn: [-.12, -.55, 0], trigger: [-.004, .013, -.049], thumb: [-.7, -.25, -.8] },
   shotgun: { id: 'shotgun', item: [0, .02, -.02, 0, 0, 0], local: [0, .012, .088], turn: [.05, -.5, .08], trigger: [-.003, .008, .016], thumb: [-1, -.25, .1] },
+  rod: { id: 'rod', item: [-.002, .07, -.012, -.35, 0, .1], local: [0, -.054, 0], turn: [-.25, -.45, .05], thumb: [-1, .3, -.6] },
   can: { id: 'can', item: [0, .012, 0, 0, 0, 0], local: [0, 0, 0], turn: [0, -.25, 0], thumb: [-.7, 0, -.7] },
   cigs: { id: 'cigs', item: [0, .025, -.01, 0, -Math.PI / 2, 0], local: [-.004, -.012, -.012], turn: [-.1, .1, 0], thumb: [-1, .2, 0] },
   wear: { id: 'hoodie_navy', item: [-.02, -.02, -.02, 0, -Math.PI / 2, 0], local: [0, .03, -.035], turn: [-.1, .2, 0], thumb: [-1, .2, 0] },
@@ -19,7 +20,7 @@ const SPEC = {
   fore_shotgun: { id: 'shotgun', item: [0, 0, 0, 0, 0, 0], local: [0, .036, -.188], turn: [.05, .4, -1.42], thumb: [-1, .4, -.4], open: 1 }
 };
 /* the straight knives all sit the same way. The skeleton has a ring for the first finger, the talon is held like the karambit, and the push daggers lie across the fist */
-for (const id of ['classic', 'bayonet', 'flip', 'gut', 'huntsman', 'falchion', 'bowie', 'stiletto', 'ursus', 'navaja', 'skeleton', 'paracord', 'survival', 'nomad', 'kukri', 'commando', 'trench', 'kunai', 'machete', 'tanto']) SPEC[id] = { ...SPEC.butterfly, id, local: [0, -.054, 0] };
+for (const id of ['switchblade', 'classic', 'bayonet', 'flip', 'gut', 'huntsman', 'falchion', 'bowie', 'stiletto', 'ursus', 'navaja', 'skeleton', 'paracord', 'survival', 'nomad', 'kukri', 'commando', 'trench', 'kunai', 'machete', 'tanto']) SPEC[id] = { ...SPEC.butterfly, id, local: [0, -.054, 0] };
 SPEC.skeleton.ring = [0, -.004, -.002]; SPEC.skeleton.local = [0, -.034, 0]; SPEC.talon = { ...SPEC.karambit, id: 'talon' }; SPEC.daggers = { id: 'daggers', item: [0, .02, -.012, 0, 0, 0], local: [0, 0, 0], turn: [-.08, -.14, 0], thumb: [-.6, .1, -1] };
 const save = g => fs.writeFileSync(out, '// Written by tools/fit-grips.cjs. How each item sits, where the hand goes (p, r) and how far every joint bends.\nexport const GRIPS = {\n' + Object.keys(SPEC).filter(k => g[k]).map(k => `  ${k}: ${JSON.stringify(g[k])}`).join(',\n') + '\n};\n');
 if (process.argv[3] !== 'part') { // share the items between three browsers
