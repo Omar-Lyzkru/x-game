@@ -49,7 +49,7 @@ export const setSeed = s => { seed = s; roadCache.clear() };
 export const topOf = (b, x, z) => { if (!b.w) return b.y1; let t = b.w.ax ? (clamp(z, b.z0, b.z1) - b.z0) / (b.z1 - b.z0) : (clamp(x, b.x0, b.x1) - b.x0) / (b.x1 - b.x0); if (b.w.dir < 0) t = 1 - t; return mix(b.y0, b.y1, t) };
 
 // texture layers
-export const L = { plain: 0, grass: 1, rock: 2, brick: 3, concrete: 4, window: 5, road: 6, bark: 7, leaf: 8, plank: 9, snow: 10, metal: 11, glass: 12, roof: 13, tuft: 14, glow: 15, sign: 16, tile: 17, cash: 18, paper: 19 };
+export const L = { plain: 0, grass: 1, rock: 2, brick: 3, concrete: 4, window: 5, road: 6, bark: 7, leaf: 8, plank: 9, snow: 10, metal: 11, glass: 12, roof: 13, tuft: 14, glow: 15, sign: 16, tile: 17, cash: 18, paper: 19, straw: 20, twig: 21, crown: 22, fir: 23, books: 24, graff: 25 };
 export const SHOPS = ['smokes', 'threads', 'arms', 'bank'];
 /* what cars get painted in: the plain colours of a real car park */
 export const CARS = [0xc4c2ba, 0x878b8d, 0x54585b, 0x222426, 0x27374a, 0x44596c, 0x5c2523, 0x34463a, 0x90836c, 0x493a31];
