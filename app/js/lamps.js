@@ -10,14 +10,15 @@ const put = (s, n, l, ox, oz, k = 1) => { const p = s.uLP.value, q = s.uLC.value
 const uniforms = 'uniform vec4 uLP[NL];uniform vec3 uLC[NL];uniform int uLN;uniform float uLamp,uWet;uniform vec3 uHaze;varying vec3 vLP,vLN,vLV;\n'.replaceAll('NL', NL);
 const sum = `float lhash(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5);}
 float lnoise(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(lhash(i),lhash(i+vec2(1,0)),f.x),mix(lhash(i+vec2(0,1)),lhash(i+vec2(1,1)),f.x),f.y);}
-vec3 lampLight(vec3 n){if(uLamp<.01)return vec3(0.);vec3 q=vLP,s=vec3(0.);for(int i=0;i<${NL};i++){if(i>=uLN)break;vec3 d=uLP[i].xyz-q;float l=length(d)+.01,a=max(1.-l/uLP[i].w,0.);s+=uLC[i]*a*a*min(.35+l*.22,1.)*(max(dot(n,d)/l,0.)*.85+.15);}return s*uLamp;}
+vec3 lampAt(vec3 n,float k){if(k<.01)return vec3(0.);vec3 q=vLP,s=vec3(0.);for(int i=0;i<${NL};i++){if(i>=uLN)break;vec3 d=uLP[i].xyz-q;float l=length(d)+.01,a=max(1.-l/uLP[i].w,0.);s+=uLC[i]*a*a*min(.35+l*.22,1.)*(max(dot(n,d)/l,0.)*.85+.15);}return s*k;}
+vec3 lampLight(vec3 n){return lampAt(n,uLamp);}
 /* damp ground: long smeared reflections, broken up by puddles */
 vec3 lampShine(float wet){if(wet<.02||uLamp<.01)return vec3(0.);vec3 v=normalize(vLV);vec2 t=floor(vLP.xz*3.);vec3 h=vec3(-v.x,v.y,-v.z);h.xz+=(vec2(lhash(t),lhash(t+7.))-.5)*.03;vec2 hn=normalize(h.xz+1e-4);vec3 s=uHaze*.35;
 for(int i=0;i<${NL};i++){if(i>=uLN)break;vec3 d=uLP[i].xyz-vLP;float l=length(d);float z=max(dot(hn,normalize(d.xz+1e-4)),0.);z*=z;z*=z;z*=z;z*=z;z*=z;s+=uLC[i]*z*z*z*exp(-abs(h.y-d.y/l)*4.5)*max(1.-l/(uLP[i].w*3.),0.);}
 float f=1.-abs(v.y);return s*wet*(.12+.88*f*f)*uLamp;}
 `;
 export const chunkVertex = { head: 'varying vec3 vLP,vLN,vLV;\n', body: 'vLP=position;vLN=normal;vLV=cameraPosition-(modelMatrix*vec4(position,1.)).xyz;' };
-export const chunkFragment = { head: uniforms + sum, body: `vec3 ln=normalize(vLN);totalEmissiveRadiance+=diffuseColor.rgb*lampLight(ln);if(uWet>0.&&ln.y>.95&&(ly==6.||ly==4.)){float pud=smoothstep(.42,.62,lnoise(vLP.xz*.42));totalEmissiveRadiance+=lampShine(uWet*(ly==6.?.3+.7*pud:.22));}` };
+export const chunkFragment = { head: uniforms + sum, body: `vec3 ln=normalize(vLN);totalEmissiveRadiance+=diffuseColor.rgb*lampAt(ln,max(uLamp,vL.w*.9));/* a lamp in a room is on by day too, and lights only the room */if(uWet>0.&&ln.y>.95&&(ly==6.||ly==4.)){float pud=smoothstep(.42,.62,lnoise(vLP.xz*.42));totalEmissiveRadiance+=lampShine(uWet*(ly==6.?.3+.7*pud:.22));}` };
 export const lampUniforms = set => ({ ...set, uLamp, uWet, uHaze });
 
 /* everything that moves (cars, clerks) shares one list: the lamps nearest to you */
