@@ -1,5 +1,5 @@
 // Cars, vans, motorbikes and bicycles: models, parked instances, driving, and the view from the seat.
-import { lit } from './lamps.js'; import { hurt } from './health.js'; import { THREE, V, scene, vmScene, cam, onChunk, dyn, terrain, gatherBoxes, chunks, key } from './world.js';
+import { lit } from './lamps.js'; import { hurt } from './health.js'; import { THREE, V, scene, vmScene, cam, lens, onChunk, dyn, terrain, gatherBoxes, chunks, key } from './world.js';
 import { T, PI, sin, cos, abs, min, max, floor, hypot, sign, clamp, damp, exp, rnd, topOf, CS } from './util.js';
 import { G } from './state.js'; import { P, feel, padFx, near as footNear, gather, blocked } from './player.js'; import { snd } from './audio.js'; import { part, sparks, puff } from './fx.js';
 const Q = new THREE.Matrix4(), col = new THREE.Color();
@@ -103,7 +103,7 @@ export function cockpit(dt) {
 export function updateVehicles(dt) {
   const n = {}; for (const t in inst) n[t] = 0; for (const v of vehicles.values()) {
     if (v !== P.ride && !v.rest) { gatherBoxes(near, pos.set(v.x, v.y, v.z), 5); const h = min(dt, .05) / 2; for (let i = 0; i < 2; i++)drive(v, h, false) }
-    if (v === P.ride || abs(v.x - cam.position.x) > 220 || abs(v.z - cam.position.z) > 220) continue; const i = n[v.type]; if (i >= inst[v.type][0].instanceMatrix.count) continue; n[v.type]++; dummy.position.set(v.x, v.y, v.z); dummy.rotation.set(v.pitch, v.yaw, v.roll + (two(v) && v.rest ? .16 : 0)); dummy.updateMatrix(); inst[v.type][0].setMatrixAt(i, dummy.matrix); inst[v.type][1].setMatrixAt(i, dummy.matrix); inst[v.type][0].setColorAt(i, col.set(v.col));
+    if (v === P.ride && !lens.third || abs(v.x - cam.position.x) > 220 || abs(v.z - cam.position.z) > 220) continue; const i = n[v.type]; if (i >= inst[v.type][0].instanceMatrix.count) continue; n[v.type]++; dummy.position.set(v.x, v.y, v.z); dummy.rotation.set(v.pitch, v.yaw, v.roll + (two(v) && v.rest ? .16 : 0)); dummy.updateMatrix(); inst[v.type][0].setMatrixAt(i, dummy.matrix); inst[v.type][1].setMatrixAt(i, dummy.matrix); inst[v.type][0].setColorAt(i, col.set(v.col));
   } for (const t in n) for (const e of inst[t]) { e.count = n[t]; if (n[t]) { e.instanceMatrix.needsUpdate = true; if (e.instanceColor) e.instanceColor.needsUpdate = true } }
 }
 export function rideSteps(dt) { const v = P.ride; gatherBoxes(near, pos.set(v.x, v.y, v.z), 5 + hypot(v.vx, v.vz) * .08); const n = Math.ceil(dt * 120); for (let i = 0; i < n && P.ride; i++)drive(v, dt / n, true) }

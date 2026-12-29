@@ -2,7 +2,7 @@
 import { THREE, V, scene, dyn, cam, alarm, ray, terrain, chunks, key, gatherBoxes, uNight } from './world.js';
 import { T, PI, sin, cos, abs, min, max, floor, hypot, clamp, damp, exp, rnd, sign, topOf, isCity, CS } from './util.js';
 import { G, opt, ui } from './state.js'; import { P, feel } from './player.js'; import { vehicles, setBox, clash, dismount } from './vehicles.js'; import { D, more, release, traffic, knock } from './traffic.js';
-import { hurt } from './health.js'; import { snd } from './audio.js'; import { hooks, events } from './viewmodel.js'; import { shops, sirenLevel } from './places.js'; import { person, pose } from './people.js'; import { lit } from './lamps.js'; import { part, sparks } from './fx.js'; import { say } from './talk.js';
+import { hurt } from './health.js'; import { snd } from './audio.js'; import { hooks, events, meet } from './viewmodel.js'; import { shops, sirenLevel } from './places.js'; import { person, pose } from './people.js'; import { lit } from './lamps.js'; import { part, sparks } from './fx.js'; import { say } from './talk.js';
 
 export const PO = { cars: [0, 1, 2, 3, 4, 6], speed: [0, 27, 32, 37, 41, 44], sight: 85, foot: 48, run: 7.5, arm: 1.45, back: 2.3, hide: n => 8 + 5 * n, crew: [0, 1, 1, 2, 2, 2], men: 7 };
 export const W = { heat: 0, loot: 0, seen: false, eta: 0, hid: 0, grab: 0, bust: 0, took: 0, shots: 0, last: V(), car: null, block: 0 };
@@ -85,7 +85,7 @@ function blockade() {
 /* is there room for a car on this heading? Returns how far */
 function room(u, a, len) { const v = u.v, fx = -sin(a), fz = -cos(a); for (let q = 3; q <= len; q += 1.6) { const x = v.x + fx * q, z = v.z + fz * q; for (const b of u.near) if (x > b.x0 - 1.15 && x < b.x1 + 1.15 && z > b.z0 - 1.15 && z < b.z1 + 1.15 && topOf(b, x, z) > v.y + .72 && b.y0 < v.y + 1.4 && b !== v.box && b.veh !== P.ride) return q } return len + 1 }
 function steer(u, dt) {
-  const v = u.v, A = v.ai, n = stars(), t = target(), d = hypot(t.x - v.x, t.z - v.z), sp = hypot(v.vx, v.vz), s = v.s || 0; A.hand = A.hold = false; A.f = A.r = 0;
+  const v = u.v, A = v.ai, n = stars(), t = target(), d = hypot(t.x - v.x, t.z - v.z), sp = hypot(v.vx, v.vz), s = v.s || 0; A.hand = A.hold = false; A.f = A.r = 0; if (W.bust > 0) { A.hold = true; return } // they stop where they are while you are led away
   if (u.hp <= 0) { A.hold = true; if (Math.random() < dt * 14) part(v.x - sin(v.yaw) * 1.6, v.y + 1, v.z - cos(v.yaw) * 1.6, rnd(-.4, .4), rnd(1, 2.4), rnd(-.4, .4), 0x50505a, .3, 1.6, { al: .5, grow: 1.1 }); return }
   if (u.block) { A.hold = true; const gone = (t.x - v.x) * P.v.x + (t.z - v.z) * P.v.z > 0; if (d < 16 || (gone && d < 60)) u.near_ = true; if (u.near_ && (gone && d > 14 || playerSpeed() < 4 || u.job !== 'hunt')) u.block = false; return }
   if (u.out > 0 && u.wait < 9) { A.hold = true; if (P.ride && playerSpeed() > 6 || d > 34 || u.wait < 0) u.wait += dt; return } if (u.out > 0) u.out = 0; u.wait = 0;
@@ -142,7 +142,7 @@ function walk(m, dt) {
   m.v.y -= 26 * dt; p.y += m.v.y * dt; if (p.y <= g || (m.v.y <= 0 && p.y - g < .4)) { p.y = g; m.v.y = 0 } const went = hypot(p.x - x0, p.z - z0); if (bump && m.sp > 3 && went < m.sp * dt * .45) { m.reach += dt; if (m.reach > .18 && m.dodge <= 0) { m.turn = (rnd() < .5 ? -1 : 1) * rnd(1, 1.9); m.dodge = rnd(.35, .9); m.reach = 0 } } else m.reach = 0;
   if (P.ride && m.down <= 0 && playerSpeed() > 5) { const v = P.ride, fx = -sin(v.yaw), fz = -cos(v.yaw), a = p.x - v.x, b = p.z - v.z; if (abs(a * fx + b * fz) < 2.5 && abs(a * fz - b * fx) < 1.2 && abs(p.y - v.y) < 1.5) { fall(m, P.v.x * .8, P.v.z * .8); snd.play('punch') } }
   // the body
-  m.step += went * (m.v.y ? .8 : 2.35); m.lie = damp(m.lie, m.down > .5 ? 1 : 0, m.down > .5 ? 9 : 5, dt); const k = clamp(went / max(dt, 1e-4) / PO.run, 0, 1), arm = first && d < 2.3 && m.down <= 0 && (m.job === 'chase' || W.bust > 0) ? 1 : 0; m.arm = damp(m.arm || 0, arm, 8, dt); m.g.position.set(p.x, p.y + m.lie * .13, p.z); m.g.rotation.set(m.lie * PI * .48, m.yaw, 0, 'YXZ'); const o = m.o; o.run = damp(o.run, k, 12, dt); o.reach = m.arm; o.lie = m.lie; o.say = o.talk ? floor(G.time * 11) % 2 ? 6 : 2 : null; if (m.down <= 0 && d < 30 && (m.word = (m.word ?? rnd(3, 9)) - dt) < 0) { m.word = rnd(7, 16); say(o, stars() && !W.seen && W.hid > 2 ? 'lost' : m.job === 'chase' ? 'cop' : '', 30) } pose(o, m.step, dt)
+  m.step += went * (m.v.y ? .8 : 2.35); m.lie = damp(m.lie, m.down > .5 ? 1 : 0, m.down > .5 ? 9 : 5, dt); const k = clamp(went / max(dt, 1e-4) / PO.run, 0, 1), arm = first && d < 2.3 && m.down <= 0 && (m.job === 'chase' || W.bust > 0) ? 1 : 0; m.arm = damp(m.arm || 0, arm, 8, dt); if (arm || W.bust > 0) meet(p.x, p.z); m.g.position.set(p.x, p.y + m.lie * .13, p.z); m.g.rotation.set(m.lie * PI * .48, m.yaw, 0, 'YXZ'); const o = m.o; o.run = damp(o.run, k, 12, dt); o.reach = m.arm; o.lie = m.lie; o.say = o.talk ? floor(G.time * 11) % 2 ? 6 : 2 : null; if (m.down <= 0 && d < 30 && (m.word = (m.word ?? rnd(3, 9)) - dt) < 0) { m.word = rnd(7, 16); say(o, stars() && !W.seen && W.hid > 2 ? 'lost' : m.job === 'chase' ? 'cop' : '', 30) } pose(o, m.step, dt)
 }
 
 /* ---------- every frame ---------- */
@@ -169,7 +169,7 @@ export function updatePolice(dt) {
   for (const m of [...men]) walk(m, dt);
   // caught: an officer has a hand on you, and you are not getting away
   let hold = false; if (n && !(W.bust > 0)) for (const m of men) { if (m.down > 0 || m.job !== 'chase') continue; const d = hypot(m.p.x - t.x, m.p.z - t.z); if (abs(m.p.y - P.p.y) < 1.5 && (P.ride ? d < 2.9 && playerSpeed() < 3.5 : d < 1.75)) hold = true } if (hold) { W.grab += dt / (P.ride ? 1.7 : 1.15); if (!P.ride && P.ground) { P.v.x *= exp(-2.5 * dt); P.v.z *= exp(-2.5 * dt) } if (W.grab >= 1) bust() } else W.grab = max(0, W.grab - dt * 1.4);
-  lights(); sound();
+  if (W.bust > 0 || W.grab > .1) meet(P.p.x, P.p.z); lights(); sound();
 }
 /* after everything has moved: cars that touch, and cars that touch you */
 export function contacts(dt) {

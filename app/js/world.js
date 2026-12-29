@@ -8,6 +8,7 @@ export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), powerPreference: 'high-performance', antialias: false, stencil: false });
 renderer.autoClear = false; renderer.info.autoReset = false; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.BasicShadowMap; renderer.shadowMap.autoUpdate = false;
 export const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(75, 1, .08, 1200); cam.rotation.order = 'YXZ';
+export const tcam = new THREE.PerspectiveCamera(75, 1, .08, 1200), lens = { cam, third: false }; // cam is where your eyes are. lens.cam is where the picture is taken from
 export const vmScene = new THREE.Scene(), vmCam = new THREE.PerspectiveCamera(58, 1, .01, 10);
 scene.matrixWorldAutoUpdate = true; scene.fog = new THREE.Fog(0xffffff, 60, 250);
 export const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(), flash = new THREE.PointLight(0xffb050, 0, 24, 1.4), alarm = new THREE.PointLight(0xff2020, 0, 40, 1);
@@ -151,7 +152,7 @@ export function ray(o, d, len) {
 let frame = 0;
 export function draw(hands, focus) {
   const p = focus || cam.position, s = 140 / 2048 * 4, D = sky.material.uniforms.d.value; if (!(frame++ & 1)) { sun.target.position.set(Math.round(p.x / s) * s, Math.round(p.y / s) * s, Math.round(p.z / s) * s); sun.position.copy(sun.target.position).addScaledVector(D, 150); renderer.shadowMap.needsUpdate = true }
-  sky.position.copy(cam.position); sky.material.uniforms.t.value = G.time; post.uniforms.time.value = G.time;
-  renderer.info.reset(); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam); if (hands) { renderer.shadowMap.needsUpdate = false; renderer.clearDepth(); renderer.render(vmScene, vmCam) } renderer.setRenderTarget(null); renderer.render(postScene, postCam);
+  sky.position.copy(lens.cam.position); sky.material.uniforms.t.value = G.time; post.uniforms.time.value = G.time;
+  renderer.info.reset(); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, lens.cam); if (hands && !lens.third) { renderer.shadowMap.needsUpdate = false; renderer.clearDepth(); renderer.render(vmScene, vmCam) } renderer.setRenderTarget(null); renderer.render(postScene, postCam);
 }
 export const tick = dt => { clock = (clock + dt / DAYLEN) % 1; daylight() };

@@ -84,7 +84,7 @@ export const trickKey = () => { if (P.board) { flipKey(); return } if (!anim || 
 export function reload() { if (!D.mag) { trickKey(); return } const a = ammo[curId] ?? D.mag; if (anim?.name === 'reload' || a === D.mag) return; play(D.reload, 'reload'); cd = D.reload.d * .85; lastUse = G.time; const id = curId; later(cd, () => ammo[id] = DEF[ITEMS[id].type].mag); if (D === DEF.revolver) for (let i = 0; i < 6; i++)later(.43 + i * .018, () => shell(.4)) }
 const shG = new THREE.CylinderGeometry(.012, .012, .07, 7);
 function shell(k = 1) { if (!obj) return; const s = V(cos(P.yaw), 0, -sin(P.yaw)); drop(new THREE.Mesh(shG, D === DEF.shotgun ? mats.red : mats.gold), toWorld(obj, V(.03, .07, -.05), 1.1), P.v.clone().multiplyScalar(.8).add(s.multiplyScalar(rnd(2, 3.4) * k)).add(V(0, rnd(1.5, 3) * k, 0)), { snd: 1, life: 3 }) }
-let hitT; function hitMark() { const c = document.getElementById('cross'); c.className = 'hit'; clearTimeout(hitT); hitT = setTimeout(() => c.className = '', 90) }
+let hitT; function hitMark() { const c = document.getElementById('cross'); c.classList.add('hit'); clearTimeout(hitT); hitT = setTimeout(() => c.classList.remove('hit'), 90) }
 export const hooks = { hit: () => false }; // places.js claims hits on clerks
 export function attack(fresh) {
   if (cd > 0) return; cam.getWorldDirection(fwd); lastUse = G.time; const s = held(), I = s && ITEMS[s.id];
@@ -170,6 +170,9 @@ function rightHand(dt, D, obj, ride) {
   WP.position.set(e[0] + pose.X, e[1] + pose.Y, e[2] + pose.Z); if (lo) { const u = 1 - gk; WP.position.x += lo[0] * u; WP.position.y += lo[1] * u; WP.position.z += lo[2] * u } WP.rotation.set(e[3] + pose.A, e[4] + pose.B, e[5] + pose.C); obj?.parts?.(pose.p, pose.q); WP.visible = V0.handOn < .5; if (V0.handOn > .01) { RH.group.position.lerp(NAT, V0.handOn); RH.group.quaternion.slerp(flat, V0.handOn); seatHand(RG, seat.R, V0.handOn, RH) } else if (RH.pose === 'bar') RH.pose = D.pose; RH.twitch = damp(RH.twitch, 0, 14, dt); RH.speed = 24; RH.update(dt); aimArm(RH, 1, M.R.e.x, ...(D.elbow || []));
 }
 /* ---------- camera and hands, once a frame ---------- */
+/* somebody talks to you, gives up, or takes hold of you: what you hold sinks out of the way, and comes back up when that is over or when you use it */
+const ASIDE = spring(46, 1); let near = 0, haste = 1; export const aside = () => ASIDE.x.x;
+export function meet(x, z, far = 5) { const a = x - cam.position.x, b = z - cam.position.z, d = hypot(a, b); if (d < far && (d < .6 || -a * sin(P.yaw) - b * cos(P.yaw) > d * .6)) near = .5 }
 const SWAY = spring(120, .72); // the item trails behind a turn and swings back past the middle a little
 let mdx = 0, mdy = 0; export const mouse = (x, y) => { mdx += x; mdy += y };
 export function view(dt) {
@@ -182,6 +185,7 @@ export function view(dt) {
   cam.rotation.set(clamp(P.pitch + skateView.tilt * clamp(1 + P.pitch, 0, 1) + feel.rp - feel.land * .06 + V0.lp, -PI, PI), P.yaw + feel.ry, V0.roll + sin(V0.bobT) * .003 * V0.b); cam.updateMatrixWorld();
   if (dt > 0) { const k = 1.9e-5 / dt, s = SWAY.to(clamp(-mdx * k, -.085, .085), clamp(mdy * k, -.07, .07), 0, dt); V0.sx = s.x; V0.sy = s.y; mdx = mdy = 0 } V0.fl = damp(V0.fl, P.ground ? 0 : clamp(-v.y * .0035, -.045, .07), 9, dt); const r = ride ? .25 : 1;
   root.position.set((V0.sx * .7 + cos(V0.bobT) * .009 * V0.b - clamp(sd * .0012, -.02, .02)) * r, (V0.sy * .7 - abs(sin(V0.bobT)) * .011 * V0.b + V0.fl * .6 - feel.land * .1 - (P.slide ? .02 : 0)) * r, 0); root.rotation.set((V0.sy * .9 - feel.land * .12) * r, V0.sx * 1.1 * r, (V0.roll * .7 + V0.sx * .7 + (P.slide ? .1 : 0)) * r); if (ride) root.rotation.z = V0.sx * .2;
+  near -= dt; { const used = G.zoomOn || G.mouseL || G.time - lastUse < .7 || !!anim && anim.name !== 'draw'; haste = damp(haste, used ? 2.6 : 1, 14, dt); const k = ASIDE.to(near > 0 && !used && !ride && !P.running && !P.board ? 1 : 0, 0, 0, dt * haste).x; root.position.y -= .2 * k; root.position.x += .03 * k; root.position.z += .05 * k; root.rotation.x -= .16 * k }
   cockpit(dt); V0.ride = damp(V0.ride, ride ? 1 : 0, 9, dt); const wheel = ride && (D.fist || (G.time - lastUse > 1.6 && !anim)); V0.handOn = damp(V0.handOn, wheel ? 1 : 0, 10, dt);
   if (stow && (stow.t += dt) > .12) { stow.o.visible = false; stow = null; if (obj) obj.visible = true; V0.grip = D.draw.h ? 0 : 1; RH.update(0, true) } if (anim && !(stow && anim.name === 'draw')) { at += dt; while (anim.s && ai < anim.s.length && at >= anim.s[ai]) { snd.play(anim.s[ai + 1]); ai += 2 } while (anim.h && hi < anim.h.length && at >= anim.h[hi]) { const q = anim.h[hi + 1]; RH.pose = q === 'grip' || q === 'gun' || (q === 'can' && !D.knife) ? D.pose : q; hi += 2 } if (at >= anim.d) { const n = anim.name; anim = null; settle(); RH.pose = D.pose; if (n === 'trick' && K.KeyF && G.playing && !G.invOpen) trick() } }
   const t = opt.chop ? floor(at * 20) / 20 : at; const ce = Math.exp(-19 * dt); for (const c of CH) { const x = carry[c] || 0, j = (slip[c] + 19 * x) * dt; carry[c] = (x + j) * ce; slip[c] = (slip[c] - 19 * j) * ce; pose[c] = (anim?.k[c] ? val(anim.k[c], t) : 0) + carry[c]; if (dt > 0) { rate[c] = abs(pose[c] - was[c]) > 3 ? 0 : (pose[c] - was[c]) / dt; was[c] = pose[c] } }
@@ -190,4 +194,5 @@ export function view(dt) {
   leftHand(dt, mv); starT -= dt; star.visible = starT > 0; if (star.visible && obj?.muzzle) { obj.updateWorldMatrix(true, false); star.position.copy(root.worldToLocal(obj.localToWorld(obj.muzzle.clone()))) } flash.intensity = damp(flash.intensity, 0, 30, dt); vFlash.intensity = damp(vFlash.intensity, 0, 30, dt); root.updateMatrixWorld(true);
 }
 export const auto = () => D.auto || D.knife || D.fist;
-export const debug = { root, RG, LOOK, get anim() { return anim }, play, DEF, SL, THROW, PUNCH };
+export { cig }; export const act = () => anim ? [anim.name, min(1, at / anim.d)] : lpunch > 0 ? ['left', 1 - lpunch / .34] : null, quiet = () => G.time - lastUse, shown = () => obj && (stow || obj.visible) ? obj : null;
+export const debug = { root, RG, pose, LOOK, get anim() { return anim }, play, DEF, SL, THROW, PUNCH };
