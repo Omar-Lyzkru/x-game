@@ -50,7 +50,7 @@ function chunk(cx, cz) {
       for (let v = 3; v < W - 3; v += 2.6) G(cu + .3, y + 1.1, v, cu + .36, y + 2.1, v + .08, 0xc8a048, L.metal);
       s.clerk = { ...P2(cu + 1.6, c), yaw: dir };
       S(vu, y, .4, vu + .5, H - .25, c - 1.3, 0x8a8c94, L.metal); S(vu, y, c + 1.3, vu + .5, H - .25, W - .4, 0x8a8c94, L.metal); S(vu, y + 2.7, c - 1.3, vu + .5, H - .25, c + 1.3, 0x8a8c94, L.metal);
-      const a = at(vu + .05, c - 1.3), b = at(vu + .45, c + 1.3); s.vault = { x0: min(a[0], b[0]), y0: y, z0: min(a[1], b[1]), x1: max(a[0], b[0]), y1: y + 2.7, z1: max(a[1], b[1]), ...P2(vu, c), yaw: dir };
+      const a = at(vu + .05, c - 1.3), b = at(vu + .45, c + 1.3); s.plan = { W, D, cu, vu }; s.vault = { x0: min(a[0], b[0]), y0: y, z0: min(a[1], b[1]), x1: max(a[0], b[0]), y1: y + 2.7, z1: max(a[1], b[1]), ...P2(vu, c), yaw: dir };
       for (const [u, v] of [[.35, -3], [.35, -1], [.35, 1], [.35, 3], [.72, -2.4], [.72, 0], [.72, 2.4]]) { const uu = mix(vu + .8, D - .5, u), vv = c + v * W / 14; S(uu - .4, y, vv - .55, uu + .4, y + .5, vv + .55, 0x5c5e68, L.metal); s.cash.push({ ...P2(uu, vv), y: y + .5, n: 250 + floor(R() * 8) * 50 }) }
       /* what kind of bank it is: how much lies in it, how long the door takes, and who looks after it */
       const [rich, hard] = { rich: [4, 7], plain: [1, 3.5], rough: [.6, 2.4], west: [1.6, 3] }[bank]; s.style = bank; s.hard = hard; for (const q of s.cash) q.n = Math.round(q.n * rich / 50) * 50; if (bank === 'rich') for (const i of [3, 5]) { s.cash[i].gold = 1; s.cash[i].n *= 2 }
