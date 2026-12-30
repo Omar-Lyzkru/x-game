@@ -3,7 +3,7 @@
 import { T, PI, sin, cos, abs, min, max, floor, mix, hash, rng, CS, L, isCity, lane, roadZ, stopX, wet, hAt, STOP } from './util.js'; import { siteAt, glowAt } from './sites.js'; import { kit } from './decor.js';
 
 /* how to build in a room of its own directions. at(u, v) turns them into world x, z. g: seen from far away and throws shadows, dt: small things */
-function room(at, g, dt, solid) {
+export function room(at, g, dt, solid) {
   const m = (f, u0, y0, v0, u1, y1, v1, ...o) => { const a = at(u0, v0), b = at(u1, v1); f(min(a[0], b[0]), y0, min(a[1], b[1]), max(a[0], b[0]), y1, max(a[1], b[1]), ...o) };
   const F = { at, hit: (...q) => m(solid, ...q), G: (...q) => m((...a) => g.box(...a), ...q), D: (...q) => m((...a) => dt.box(...a), ...q), S(...q) { F.G(...q); F.hit(...q.slice(0, 6)) }, B(...q) { F.D(...q); F.hit(...q.slice(0, 6)) },
     yaw(u, v) { const a = at(0, 0), b = at(u, v); return Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])) }, // the way somebody looks who faces along u, v
@@ -14,7 +14,7 @@ function room(at, g, dt, solid) {
 
 const WOOD = 0x6a4630, DARK = 0x4a3022;
 /* what stands in a room full of books */
-function furniture(F, K, Q, k, dt, lamp) {
+export function furniture(F, K, Q, k, dt, lamp) {
   const { D, hit, at } = F, pick = K.pick;
   const books = (u, v, y, n, wide = 1) => { let t = y; for (let i = 0; i < n; i++) { const w = .13 + Q() * .05, d = .1 + Q() * .04, h = .025 + Q() * .03, o = (Q() - .5) * .04; D(u - (wide ? w : d) + o, t, v - (wide ? d : w), u + (wide ? w : d) + o, t + h, v + (wide ? d : w), pick([0x7a2a26, 0x2c4660, 0x3c5a40, 0xb09a6a, 0x5a3c2c, 0x3a3a40, 0xd0c4a4]), 0); t += h } };
   const paper = (u, v, y, r = .5, n = 5) => { for (let i = 0; i < n; i++) { const a = Q() * T, c = at(u + (Q() - .5) * r * 2, v + (Q() - .5) * r * 2), p = cos(a) * .15, q = sin(a) * .15, e = y + .006 + i * .003; dt.quad([c[0] - p, e, c[1] - q], [c[0] - q * .7, e, c[1] + p * .7], [c[0] + p, e, c[1] + q], [c[0] + q * .7, e, c[1] - p * .7], 1, 1, pick([0xf0e8d4, 0xe0d4b8, 0xd8d8d4]), 0) } };
@@ -104,18 +104,23 @@ function yard(F, K, Q, { k, H, dt, dm, solid }) {
 /* ---------- a reading room in town ---------- */
 const ROOM = 10, V0 = 3, V1 = 19, LOW = 3.6;
 export const readingRoom = (cx, cz, q) => hash(cx * 4 + q, cz, 411) < .13;
-const LET = { B: ['###.', '#..#', '###.', '#..#', '###.'], O: ['.##.', '#..#', '#..#', '#..#', '.##.'], K: ['#..#', '#.#.', '##..', '#.#.', '#..#'], S: ['.###', '#...', '.##.', '...#', '###.'] };
-/* the ground floor of a block w wide whose door is d along the wall. at(u, v): u in from that wall, v along it */
-export function library(at, w, d, col, lay, { k, g, dt, solid, lamp, seed }) {
-  const Q = rng(floor(seed * 4294967296)), F = room(at, g, dt, solid), { S, G, D, B, hit } = F, K = kit(k, dt, solid, Q), I = furniture(F, K, Q, k, dt, lamp), y = .27, BR = 0xb4a294, DOOR = 0x5a2420;
+export const V01 = [V0, V1], DEEP = ROOM, HIGH = LOW;
+const LET = { B: ['###.', '#..#', '###.', '#..#', '###.'], O: ['.##.', '#..#', '#..#', '#..#', '.##.'], K: ['#..#', '#.#.', '##..', '#.#.', '#..#'], S: ['.###', '#...', '.##.', '...#', '###.'], A: ['.##.', '#..#', '####', '#..#', '#..#'], R: ['###.', '#..#', '###.', '#.#.', '#..#'], D: ['###.', '#..#', '#..#', '#..#', '###.'], I: ['###.', '.#..', '.#..', '.#..', '###.'], N: ['#..#', '##.#', '#.##', '#..#', '#..#'], E: ['####', '#...', '###.', '#...', '####'], P: ['###.', '#..#', '###.', '#...', '#...'], W: ['#..#', '#..#', '#..#', '####', '.##.'] };
+/* the walls, windows, door and sign of a room on the street, with nothing in it yet. word: the sign. BR, wl: colour and layer of its walls, floor, fl: of its floor. Gives back the middle of the door along the wall */
+export function shell(F, w, d, col, lay, { g, dt, lamp }, { word, BR, wl = L.brick, DOOR, floor: fc = 0x6a4a34, fl = L.plank, glow = 0xffd890, light = 0xffb468 }) {
+  const { S, G, D, at } = F, y = .27;
   { const a = at(.02, V0), b = at(ROOM, V1); g.room = dt.room = [min(a[0], b[0]) - .04, .1, min(a[1], b[1]) - .04, max(a[0], b[0]) + .04, LOW + .05, max(a[1], b[1]) + .04] }
-  S(0, .2, 0, w, LOW, V0, col, lay, { bot: false }); S(0, .2, V1, w, LOW, w, col, lay, { bot: false }); S(ROOM, .2, V0, w, LOW, V1, BR, L.brick, { bot: false }); S(0, LOW, 0, w, 4.2, w, 0xb0a89c, L.concrete, { bot: false }); S(0, .1, V0, ROOM, y, V1, 0x6a4a34, L.plank, { bot: false });
-  for (const [a, b] of [[V0, V0 + .03], [V1 - .03, V1]]) G(.35, y, a, ROOM, LOW, b, BR, L.brick);
+  S(0, .2, 0, w, LOW, V0, col, lay, { bot: false }); S(0, .2, V1, w, LOW, w, col, lay, { bot: false }); S(ROOM, .2, V0, w, LOW, V1, BR, wl, { bot: false }); S(0, LOW, 0, w, 4.2, w, 0xb0a89c, L.concrete, { bot: false }); S(0, .1, V0, ROOM, y, V1, fc, fl, { bot: false });
+  for (const [a, b] of [[V0, V0 + .03], [V1 - .03, V1]]) G(.35, y, a, ROOM, LOW, b, BR, wl);
   const holes = [[d - .15, d + 1.45, 0, 2.3]]; for (const [a, b] of [[5.2, d - .7], [d + 2, 16.5]]) for (let p = a; p + 1.9 <= b; p += 2.7) holes.push([p, p + 1.9, .8, 2.2]);
-  F.wall('v', V0, V1, 0, .35, y, LOW - y, holes, BR, L.brick); for (const [a, b, f0, f1] of holes.slice(1)) { const E = (p, h0, q, h1, u0 = .02, u1 = .1) => D(u0, h0, p, u1, h1, q, DOOR, L.plank, { ao: 1 }), m = (a + b) / 2; E(a, y + f0, a + .07, y + f1); E(b - .07, y + f0, b, y + f1); E(a, y + f0, b, y + f0 + .07); E(a, y + f1 - .07, b, y + f1); E(m - .03, y + f0, m + .03, y + f1); D(-.1, y + f0 - .1, a - .1, .35, y + f0, b + .1, 0xb0a89c, L.concrete) }
+  F.wall('v', V0, V1, 0, .35, y, LOW - y, holes, BR, wl); for (const [a, b, f0, f1] of holes.slice(1)) { const E = (p, h0, q, h1, u0 = .02, u1 = .1) => D(u0, h0, p, u1, h1, q, DOOR, L.plank, { ao: 1 }), m = (a + b) / 2; E(a, y + f0, a + .07, y + f1); E(b - .07, y + f0, b, y + f1); E(a, y + f0, b, y + f0 + .07); E(a, y + f1 - .07, b, y + f1); E(m - .03, y + f0, m + .03, y + f1); D(-.1, y + f0 - .1, a - .1, .35, y + f0, b + .1, 0xb0a89c, L.concrete) }
   for (const p of [d - .15, d + 1.35]) D(-.03, y - .05, p, .1, y + 2.3, p + .1, DOOR, L.plank); D(.35, y, d - .13, 1.5, y + 2.24, d - .08, DOOR, L.plank); D(-.5, .2, d - .1, 0, .25, d + 1.4, 0x8a857c, L.concrete);
   // the sign, one lit square at a time
-  const m = d + .65, r0 = at(0, 0), r1 = at(0, 1), r2 = at(-1, 0), back = (r1[1] - r0[1]) * (r2[0] - r0[0]) > 0 ? -1 : 1, px = .066; G(-.16, 2.58, m - 1.05, 0, 3.06, m + 1.05, 0x201c1c, 0); 'BOOKS'.split('').forEach((c, i) => LET[c].forEach((row, j) => [...row].forEach((q, x) => { if (q !== '#') return; const e = (i * 5 + x - 12) * px * 1.12 * back, h = 2.655 + (4 - j) * px; D(-.18, h, m + e - px * .56, -.16, h + px, m + e + px * .56, 0xffd890, L.glow) }))); { const p = at(-1.1, m); lamp(p[0], 2.6, p[1], 0xffb468, 8, 1.6) }
+  const m = d + .65, r0 = at(0, 0), r1 = at(0, 1), r2 = at(-1, 0), back = (r1[1] - r0[1]) * (r2[0] - r0[0]) > 0 ? -1 : 1, px = .066, W2 = word.length * .185 + .125; G(-.16, 2.58, m - W2, 0, 3.06, m + W2, 0x201c1c, 0); word.split('').forEach((c, i) => LET[c].forEach((row, j) => [...row].forEach((q, x) => { if (q !== '#') return; const e = (i * 5 + x - (word.length * 5 - 1) / 2) * px * 1.12 * back, h = 2.655 + (4 - j) * px; D(-.18, h, m + e - px * .56, -.16, h + px, m + e + px * .56, glow, L.glow) }))); { const p = at(-1.1, m); lamp(p[0], 2.6, p[1], light, 8, 1.6) }
+  return m }
+/* the ground floor of a block w wide whose door is d along the wall. at(u, v): u in from that wall, v along it */
+export function library(at, w, d, col, lay, { k, g, dt, solid, lamp, seed }) {
+  const Q = rng(floor(seed * 4294967296)), F = room(at, g, dt, solid), { S, G } = F, K = kit(k, dt, solid, Q), I = furniture(F, K, Q, k, dt, lamp), y = .27, BR = 0xb4a294, m = shell(F, w, d, col, lay, { g, dt, lamp }, { word: 'BOOKS', BR, DOOR: 0x5a2420 });
   { const a = at(-1.6, m), b = at(1.5, m); k.homes.push({ kind: 'books', x: a[0], y: .22, z: a[1], in: [b[0], y, b[1]], yaw: F.yaw(1, 0), sofa: at(4.6, (V0 + V1) / 2) }) }
   // three brick vaults on piers
   const bay = (V1 - V0) / 3, ys = y + 2.05, rise = LOW - ys - .06; for (let b = 0; b < 3; b++) { const a = V0 + b * bay, n = 10; for (let i = 0; i < n; i++) { const p = t => { const e = PI * t / n; return [a + bay / 2 - cos(e) * bay / 2, ys + sin(e) * rise] }, [v0, h0] = p(i), [v1, h1] = p(i + 1), c = [[.34, h0, v0], [ROOM, h0, v0], [ROOM, h1, v1], [.34, h1, v1]].map(([u, h, v]) => { const q = at(u, v); return [q[0], h, q[1]] }), nn = Math.sign((c[1][0] - c[0][0]) * (c[2][2] - c[0][2]) - (c[2][0] - c[0][0]) * (c[1][2] - c[0][2])), l = Math.hypot(v1 - v0, h1 - h0); /* always seen from below */ nn > 0 ? g.quad(c[0], c[1], c[2], c[3], ROOM, l, BR, L.brick, .8, .8) : g.quad(c[1], c[0], c[3], c[2], ROOM, l, BR, L.brick, .8, .8) } I.light(5.4, a + bay / 2, y + 2.15, ys + rise, 14, b === 1 ? 0 : 3) }
