@@ -55,7 +55,7 @@ const look = V(); const aimed = m => { if (!def().mag || !G.zoomOn || m.d > 11) 
 
 /* ---------- people who come for the money ---------- */
 function revenge() { const p = place(P.p.x, P.p.z, 26, 46, 0, PI, true); if (!p) return false; const q = CL.thugs = { id: 'cl_thugs', kind: 'job', s: { posts: [] }, k: null, x: p[0], y: terrain(...p), z: p[1], men: [], todo: [], mad: 0, heat: 0, angry: 'Somebody wants their money back', shout: 'revenge', t: 0 }; live.set(q.id, q); sendIn(q, 2 + (rank() > 2 ? 1 : 0), p[0], p[1], 0, 'thug'); return true }
-function hunt(dt) { const q = CL.thugs; if (!q) return; q.t += dt; q.x = P.p.x; q.z = P.p.z; const up = q.men?.filter(m => m.down <= 0) || []; let near = false; for (const m of up) { if (m.d < 40) near = true; if (q.mad <= 0) { m.goal = [P.p.x, P.p.z]; if (m.see && m.d < 22) rile(q) } } if (!q.men || hp.out > 0 || !up.length || q.t > 150 && !near) { for (const m of up) { m.flee = true; away(m, 1) } q.mad = 0; CL.thugs = null; gone.push(q) } }
+function hunt(dt) { const q = CL.thugs; if (!q) return; q.t += dt; q.x = P.p.x; q.z = P.p.z; const up = q.men?.filter(m => m.down <= 0) || []; let near = false; for (const m of up) { if (m.d < 40) near = true; if (q.mad <= 0) { m.goal = [P.p.x, P.p.z]; if (m.see && m.d < 13) rile(q) } } if (!q.men || hp.out > 0 || !up.length || q.t > 150 && !near) { for (const m of up) { m.flee = true; away(m, 1) } q.mad = 0; CL.thugs = null; gone.push(q) } }
 
 /* ---------- every frame ---------- */
 let chk = 0;

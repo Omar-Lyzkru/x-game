@@ -66,7 +66,7 @@ export function play16(b, x, i, t) { const bar = floor(i / 16), B = x.bars[bar],
 
 /* ---------- playing it ---------- */
 let b = null, wet = null, lo = null, hi = null, cur = 0, sg = null, i16 = 0, next = 0, tag = null, src = null, fileAt = 0, n = {}, quiet = true, shown = 0;
-export const OWN = STATIONS.length + 1, count = () => STATIONS.length + (MU.files.length ? 1 : 0), nameOf = i => !i ? 'Off' : i === OWN ? 'Your music' : `${STATIONS[i - 1].name} ${STATIONS[i - 1].at}`;
+export const OWN = STATIONS.length + 1, count = () => STATIONS.length + (MU.files.length ? 1 : 0), SPOT = OWN + 1, nameOf = i => !i ? 'Off' : i === SPOT ? 'Spotify' : i === OWN ? 'Your music' : `${STATIONS[i - 1].name} ${STATIONS[i - 1].at}`;
 function rig() { const q = snd.ctx(); if (!q) return false; if (b) return true; const { A, out } = q; wet = A.createGain(); wet.gain.value = 0; lo = A.createBiquadFilter(); lo.type = 'lowpass'; lo.frequency.value = 16000; hi = A.createBiquadFilter(); hi.type = 'highpass'; hi.frequency.value = 20; hi.connect(lo).connect(wet).connect(out); b = band(A, hi); return true }
 /* what should be on now, how loud, and through which speaker */
 const DEAF = new Set(['cycle', 'bike', 'boat']), motor = v => !!v && !DEAF.has(v.type) && !v.row; // these have no radio
@@ -77,16 +77,25 @@ function begin(st) { cur = st; i16 = 0; sg = null; next = 0; stopFile(); if (st 
 function stopFile() { if (tag && !tag.paused) tag.pause() }
 function file(d) { if (!MU.files.length) { MU.now = null; return } fileAt = (fileAt + d + MU.files.length) % MU.files.length; const f = MU.files[fileAt]; if (!tag) { tag = new Audio(); tag.onended = () => { if (cur === OWN) file(1) }; src = snd.ctx().A.createMediaElementSource(tag); src.connect(hi) } if (tag.url) URL.revokeObjectURL(tag.url); tag.url = tag.src = URL.createObjectURL(f.blob); tag.play().catch(() => { }); MU.now = { st: OWN, title: f.name.replace(/\.\w+$/, ''), by: 'Your music' } }
 /* the next song on the same station */
-export const skip = () => { if (cur === OWN) file(1); else if (cur) begin(cur) };
+export const skip = () => { if (MU.now?.st === SPOT) SP.send('next'); else if (cur === OWN) file(1); else if (cur) begin(cur) };
+/* everything there is on the dial, 0 is off */
+export const after = (v, d = 1) => { const l = [...Array(count() + 1).keys(), ...(SP.ready() ? [SPOT] : [])]; return l[(max(0, l.indexOf(v)) + d + l.length) % l.length] };
 /* key N: the next station, in the car or in your ears */
-export function dial(d = 1) { const car = motor(P.ride) && !MU.ear, m = count() + 1, k = car ? 'car' : 'ear', v = ((MU[k] > count() ? 0 : MU[k]) + d + m) % m; MU[k] = v; snd.play('click'); shown = v ? 2 : 0; if (!v) ui.toast(car ? 'Radio off' : 'Music off'); return v }
+export function dial(d = 1) { const car = motor(P.ride) && !MU.ear, k = car ? 'car' : 'ear', v = after(MU[k], d); MU[k] = v; snd.play('click'); shown = v ? 2 : 0; if (!v) ui.toast(car ? 'Radio off' : 'Music off'); return v }
 export function set(k, v) { MU[k] = v; snd.play('click') }
 export function updateMusic() {
+  const far = MU.ear || motor(P.ride) && MU.car; tuned(far === SPOT && SP.on); if (far === SPOT) { if (cur) { begin(0); if (wet) wet.gain.setTargetAtTime(0, snd.ctx().A.currentTime, .05) } MU.now = SP.title ? { st: SPOT, title: SP.title, by: SP.by } : null; if (shown > 0 && MU.now && (shown -= 1) <= 0) ui.toast(`Spotify: ${SP.title}, ${SP.by}`); return } if (MU.now?.st === SPOT) MU.now = null;
   if (!opt.music || !rig()) return; const { A } = snd.ctx(); if (A.state !== 'running') return; const w = wanted(), st = w?.st || 0; if (st !== cur) begin(st); if (quiet && cur === OWN && tag) tag.play().catch(() => { }); quiet = false; const t = A.currentTime; wet.gain.setTargetAtTime(w ? w.v * opt.music * .62 * (cur === OWN ? 1 : STATIONS[cur - 1].vol) : 0, t, .12); if (!cur) return;
   lo.frequency.setTargetAtTime(min(w.lo, STATIONS[cur - 1]?.cut || 16000), t, .15); hi.frequency.setTargetAtTime(w.hi, t, .15); if (shown > 0 && MU.now && (shown -= 1) <= 0) ui.toast(`${nameOf(cur)}: ${MU.now.title}, ${MU.now.by}`);
   if (!sg) return; if (next < t - .05) next = t + .06; for (let k = 0; next < t + .32 && k < 40; k++) { if (!play16(b, sg, i16++, next)) { begin(cur); next = t + 1.2; break } next += 15 / sg.bpm } }
 /* the menu is open, or the game is not running */
 export function hush() { if (quiet) return; quiet = true; if (wet) wet.gain.setTargetAtTime(0, snd.ctx().A.currentTime, .05); stopFile() }
+
+/* ---------- Spotify: a remote for the app that runs beside the game (spotify.cjs). Only in the desktop game, and only once you turn it on. st: playing, paused, quiet, none, cannot ---------- */
+export const SP = { on: 0, st: '', title: '', by: '', can: () => !!window.desktop?.spotify, ready: () => !!SP.on && ['playing', 'paused', 'quiet'].includes(SP.st), send: c => window.desktop?.spotify?.send(c) }; let heard = false, mine = false;
+export function link(on) { SP.on = on && SP.can() ? 1 : 0; SP.st = SP.title = SP.by = ''; mine = false; if (!SP.on) { SP.send('off'); if (MU.ear === SPOT) MU.ear = 0; if (MU.car === SPOT) MU.car = 1; return } if (!heard) { heard = true; window.desktop.spotify.on(s => { if (!SP.on || !s) return; SP.st = String(s.st || ''); SP.title = String(s.title || ''); SP.by = String(s.by || '') }) } SP.send('on') }
+/* on: Spotify is what you should hear now. It starts when you tune in or get into a car that plays it, and stops when you leave. If you pause it yourself it stays paused */
+function tuned(on) { if (on === mine || on && !SP.ready()) return; mine = on; if (SP.on) SP.send(on ? 'play' : 'pause') }
 
 /* ---------- your own files. They stay on this computer, in the game's own storage ---------- */
 const db = () => new Promise((y, no) => { const r = indexedDB.open('x-music', 1); r.onupgradeneeded = () => r.result.createObjectStore('files', { keyPath: 'id', autoIncrement: true }); r.onsuccess = () => y(r.result); r.onerror = () => no(r.error) });
@@ -96,4 +105,4 @@ export async function addFiles(list) { const l = [...list].filter(f => /^audio\/
 export async function dropFiles() { try { await tx('readwrite', s => s.clear()) } catch { } MU.files = []; if (MU.ear === OWN) MU.ear = 0; if (MU.car === OWN) MU.car = 1; if (cur === OWN) begin(0) }
 /* Settings: add songs, or take them all out again */
 export async function initMusic() { const $ = i => document.getElementById(i), show = () => { $('songs').textContent = MU.files.length ? `${MU.files.length} on your phone` : 'None yet'; $('songdel').hidden = !MU.files.length }; await loadFiles(); show(); $('songadd').onclick = () => $('songpick').click(); $('songpick').onchange = async e => { const n = await addFiles(e.target.files); e.target.value = ''; show(); if (n < 0) $('songs').textContent = 'No room to keep them'; else if (!n) $('songs').textContent = 'No music in there' }; $('songdel').onclick = async () => { await dropFiles(); show() } }
-export const recordMusic = () => ({ ear: MU.ear, car: MU.car }); export function restoreMusic(s) { const ok = v => Number.isInteger(v) && v >= 0 && v <= OWN; if (s) { if (ok(s.ear)) MU.ear = s.ear; if (ok(s.car)) MU.car = s.car } }
+export const recordMusic = () => ({ ear: MU.ear, car: MU.car, spotify: SP.on }); export function restoreMusic(s) { const ok = v => Number.isInteger(v) && v >= 0 && v <= SPOT; if (s) { if (!!s.spotify !== !!SP.on) link(s.spotify); if (!SP.on) { if (s.ear === SPOT) s.ear = 0; if (s.car === SPOT) s.car = 1 } if (ok(s.ear)) MU.ear = s.ear; if (ok(s.car)) MU.car = s.car } }
