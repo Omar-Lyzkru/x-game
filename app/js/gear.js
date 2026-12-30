@@ -41,5 +41,7 @@ export const GEAR = { hat: HAT, face: FACE, neck: NECK, back: BACK }, BONE = { h
 /* how much further down these are pulled */ const LOW = { cowboy: .022, tophat: .022, crown: .03, cone: .018, bucket: .008 };
 /* from the head these were drawn for to the one of o: h says where its eyes, mouth and crown are */
 function fit(g, k, n, h, wide) { const top = h.c[1] + h.r[1], cloth = n === 'bandana' || n === 'mask'; if (k === 'hat' || cloth) { const sy = cloth ? (h.eye[1] - h.mouth[1]) / .062 : (top - h.eye[1]) / .193 * 1.06, sz = h.r[2] / .128 * 1.12; g.scale.set(h.r[0] / .115 * 1.14 * wide, sy, sz); g.position.set(0, h.eye[1] - .117 * sy - (LOW[n] || 0) * sy, h.c[2] - .008 * sz - (cloth ? .008 : 0)) } else { const s = Math.abs(h.eye[0]) / .046; g.scale.setScalar(s); n === 'nose' ? g.position.set(0, h.nose[1] - .083 * s, h.nose[2] + .128 * s) : g.position.set(0, h.eye[1] - .117 * s, h.eye[2] - .015 + .123 * s) } }
+/* the same fit for a hat that was made somewhere else */
+export const fitGear = (g, k, n, o) => fit(g, k, n, fitOf(o), o.L.wide || 1);
 /* hangs { hat: [name, colour], ... } on person o. What they wore of this before goes */
 export function wearGear(o, w) { for (const g of o.gear || []) { g.removeFromParent(); g.traverse(e => { e.geometry?.dispose(); e.material?.dispose() }) } o.gear = []; for (const k in GEAR) { const q = w[k], f = q && GEAR[k][q[0]]; if (!f) continue; const g = new THREE.Group(); f(g, q[1]); if (BONE[k] === 'head') fit(g, k, q[0], fitOf(o), o.L.wide || 1); o.b[BONE[k]].add(g); o.gear.push(g) } return o }

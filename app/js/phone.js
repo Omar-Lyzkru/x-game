@@ -26,7 +26,7 @@ function paint() {
   '123456789*0#'.split('').forEach((c, i) => { const a = 9 + i % 3 * 33, b = Y + 38 + floor(i / 3) * 16; key(a, b, a + 28, b + 12, glyph(c)) }); x.putImageData(im, 0, 0);
   for (const [id, y, h] of [['phtop', 0, TH], ['phbase', TH, BH]]) { const c = $(id); c.width = BW; c.height = h; c.getContext('2d').drawImage(body, 0, -y) } }
 /* small pictures for the first page, eight dots wide */
-const IC = { map: '1e33616d6d61331e', msg: '7effc3a59981ff7e', mus: '0f0f0909094b6b60', shop: '183c247effe7ff7e', home: '183c7effa5bdbd24', you: '3c3c3c187effffbd' }, pics = {};
+const IC = { map: '1e33616d6d61331e', msg: '7effc3a59981ff7e', mus: '0f0f0909094b6b60', shop: '183c247effe7ff7e', home: '183c7effa5bdbd24', you: '3c3c3c187effffbd', car: '003c427effff6600', bank: '183c7eff5a5a5aff' }, pics = {};
 const icon = k => pics[k] ||= (() => { const c = document.createElement('canvas'), x = c.getContext('2d'), h = IC[k] || IC.you; c.width = c.height = 8; x.fillStyle = '#fff'; for (let j = 0; j < 8; j++) { const v = parseInt(h.substr(j * 2, 2), 16); for (let i = 0; i < 8; i++) if (v >> (7 - i) & 1) x.fillRect(i, j, 1, 1) } return c.toDataURL() })();
 
 /* ---------- opening it ---------- */

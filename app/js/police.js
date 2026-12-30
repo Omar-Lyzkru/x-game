@@ -1,7 +1,7 @@
 // The police: a wanted level, patrol cars that hunt you through the streets, officers on foot, roadblocks, and getting away or getting caught.
 import { at as areaOf } from './areas.js'; import { THREE, V, scene, dyn, cam, alarm, ray, terrain, footing, chunks, key, gatherBoxes, uNight } from './world.js';
-import { T, PI, sin, cos, abs, min, max, floor, hypot, clamp, damp, exp, rnd, sign, topOf, isCity, CS } from './util.js';
-import { G, opt, ui } from './state.js'; import { P, feel } from './player.js'; import { vehicles, setBox, clash, dismount } from './vehicles.js'; import { D, more, release, traffic, knock } from './traffic.js';
+import { caught } from './boom.js'; import { T, PI, sin, cos, abs, min, max, floor, hypot, clamp, damp, exp, rnd, sign, topOf, isCity, CS } from './util.js';
+import { G, opt, ui } from './state.js'; import { P, feel } from './player.js'; import { vehicles, setBox, clash, dismount, two } from './vehicles.js'; import { D, more, release, traffic, knock } from './traffic.js';
 import { hurt } from './health.js'; import { snd } from './audio.js'; import { hooks, events, meet } from './viewmodel.js'; import { shops, sirenLevel } from './places.js'; import { person, pose } from './people.js'; import { lit } from './lamps.js'; import { part, sparks } from './fx.js'; import { say } from './talk.js';
 
 export const PO = { cars: [0, 1, 2, 3, 4, 6], speed: [0, 27, 32, 37, 41, 44], sight: 85, foot: 48, run: 7.5, arm: 1.45, back: 2.3, hide: n => 8 + 5 * n, crew: [0, 1, 1, 2, 2, 2], men: 7 };
@@ -12,7 +12,9 @@ const target = () => P.ride || P.p, wrap = a => ((a + PI) % T + T) % T - PI, inC
 
 /* ---------- crimes ---------- */
 const CRIME = { shot: [0, .05], till: [2, .1], clerk: [2, .2], vault: [3, .1], cash: [3, .15], officer: [2, .5], wreck: [3, .4], steal: [2, .4], deal: [1, .2], haul: [2, .2] }; // at least this many stars, and this much more
+export const elsewhere = []; // who else keeps the law: true from one of them means it is theirs to deal with
 export function crime(kind, n = 0, f) {
+  for (const e of elsewhere) if (e(kind, n, f)) return;
   if (!opt.police || W.bust > 0 || kind === 'shot' && PO.excuse?.()) return; const was = stars(); // nobody minds shots at thieves
   if (kind === 'shot') { // a few shots in town are fine, and so is shooting the ground to jump
     if (f?.y < -.5) return; if (was) { W.last.copy(P.p); W.hid = min(W.hid, 2) } else { if (!inCity(P.p.x, P.p.z) || (W.shots += 1) < areaOf(P.p.x, P.p.z).shots) return; W.heat = max(W.heat, 1) }
@@ -23,10 +25,11 @@ export function crime(kind, n = 0, f) {
 /* gave up, or passed out: they take back what you stole */
 export function lost() { if (!stars()) return; W.took = min(G.cash, W.loot); G.cash -= W.took; if (W.took) { ui.cash(-W.took); ui.toast(`The police took back $${W.took}`) } end() }
 function end() { W.heat = W.loot = W.hid = W.grab = W.eta = W.shots = 0; W.seen = false; off = 0; for (const u of units) { u.job = 'leave'; u.t = 0 } for (const m of men) m.job = 'leave' }
-function bust() { if (P.ride) dismount(); W.took = min(G.cash, W.loot); G.cash -= W.took; W.bust = 3; snd.play('cuffs'); { let b = null, q = 9; for (const m of men) { const d = hypot(m.p.x - P.p.x, m.p.z - P.p.z); if (d < q) { q = d; b = m } } if (b) say(b.o, 'caught') } feel.kick(-.2, .1); end() }
+function bust() { if (P.ride) dismount(); W.took = min(G.cash, W.loot); G.cash -= W.took; W.fine = PO.fine(); W.bust = 3; snd.play('cuffs'); { let b = null, q = 9; for (const m of men) { const d = hypot(m.p.x - P.p.x, m.p.z - P.p.z); if (d < q) { q = d; b = m } } if (b) say(b.o, 'caught') } feel.kick(-.2, .1); end() }
 export const bustDark = () => W.bust > 0 ? clamp(min((3 - W.bust) * .9, W.bust * 1.4), 0, .96) : 0;
 export const record = () => stars() ? { heat: W.heat, loot: W.loot } : null;
 export function restore(h) { if (!h || !opt.police) return; W.heat = clamp(+h.heat || 0, 0, 5.4); W.loot = max(0, h.loot | 0); W.last.copy(P.p); W.eta = 8; W.car = null }
+PO.fine = () => 0; // what a night in a cell costs: bank.js fills it in
 export function clearPolice() { for (const m of men) { scene.remove(m.g); pool.push(m.o) } men.length = units.length = more.length = wrecks.length = 0; end(); W.bust = 0; snd.wail(0, false, 0) }
 
 /* ---------- finding the way: every crossing knows how many blocks it is from the goal ---------- */
@@ -106,7 +109,7 @@ function steer(u, dt) {
 const pool = [];
 export function initPolice() { // built once, so nobody has to be made in the middle of a chase
   for (let i = 0; i < PO.men; i++) { pool.push(person({ job: 'police', seed: i * 3.7 + .5 })) }
-  const was = hooks.hit; hooks.hit = (f, len) => was(f, len) || hitMan(f, len); events.veh = shotCar;
+  const was = hooks.hit; hooks.hit = (f, len) => was(f, len) || hitMan(f, len); events.veh = shotCar; caught.push((p, r, o) => { for (const m of men) { const x = m.p.x - p.x, z = m.p.z - p.z, d = hypot(x, m.p.y + .9 - p.y, z); if (d < r && m.down <= 0) fall(m, x / (d || 1) * 6, z / (d || 1) * 6) } if (o.mine && !o.small && isCity(floor(p.x / CS), floor(p.z / CS))) crime('vault') });
 }
 export function shotCar(v, n) { const u = units.find(u => u.v === v); if (!u || u.hp <= 0) return; u.hp -= n; if (u.hp <= 0) { crime('wreck'); snd.play('crash', .6); if (u.crew) getOut(u, 9); v.full = false } }
 function hitMan(f, len) { for (const m of men) { if (m.down > 0) continue; const x = m.p.x - cam.position.x, y = m.p.y + 1.05 - cam.position.y, z = m.p.z - cam.position.z, t = x * f.x + y * f.y + z * f.z; if (t < 0 || t > len || hypot(x - f.x * t, (y - f.y * t) * .38, z - f.z * t) > .36) continue; const h = ray(cam.position, f, t); if (h && h.t < t - .5) continue; fall(m, f.x * 3, f.z * 3); return true } return false }
@@ -174,7 +177,7 @@ export function updatePolice(dt) {
 /* after everything has moved: cars that touch, and cars that touch you */
 export function contacts(dt) {
   const pc = P.ride; for (let i = 0; i < units.length; i++) { const v = units[i].v; for (let j = i + 1; j < units.length; j++) clash(v, units[j].v);
-    if (pc) { const hit = clash(v, pc); if (hit > 3 && G.time > (units[i].hit || 0)) { units[i].hit = G.time + .45; snd.play('crash', clamp(hit / 18, .25, 1)); tp.set((v.x + pc.x) / 2, v.y + .7, (v.z + pc.z) / 2); sparks(tp, UP, 10); feel.kick(-.03 * min(hit / 8, 2), rnd(-.05, .05)); const bike = pc.type === 'bike' || pc.type === 'cycle'; if (bike && hit > 7) { const x = pc.vx, z = pc.vz; dismount(true); P.v.set(x * .7, 7, z * .7); hurt(10) } else if (hit > 10) hurt(min((hit - 8) * .8, 14)) } if (P.ride) { P.p.set(pc.x, pc.y, pc.z); P.v.set(pc.vx, pc.vy, pc.vz) } }
+    if (pc) { const hit = clash(v, pc); if (hit > 3 && G.time > (units[i].hit || 0)) { units[i].hit = G.time + .45; snd.play('crash', clamp(hit / 18, .25, 1)); tp.set((v.x + pc.x) / 2, v.y + .7, (v.z + pc.z) / 2); sparks(tp, UP, 10); feel.kick(-.03 * min(hit / 8, 2), rnd(-.05, .05)); const bike = two(pc); if (bike && hit > 7) { const x = pc.vx, z = pc.vz; dismount(true); P.v.set(x * .7, 7, z * .7); hurt(10) } else if (hit > 10) hurt(min((hit - 8) * .8, 14)) } if (P.ride) { P.p.set(pc.x, pc.y, pc.z); P.v.set(pc.vx, pc.vy, pc.vz) } }
     else { const s = hypot(v.vx, v.vz); if (s > 5 && !(W.bust > 0) && knock(v, s, .8, 13)) { v.vx *= .4; v.vz *= .4 } } }
 }
 const UP = V(0, 1, 0);
@@ -186,7 +189,7 @@ function lights() {
   let i = 0, best = null, bd = 38; for (const [q, u] of units.entries()) { if (u.job === 'leave' || i > 22) continue; const v = u.v, f = (G.time * 2.6 + q * .37) % 1, d = hypot(v.x - cam.position.x, v.z - cam.position.z); if (d < bd) { bd = d; best = [v, f] } for (const s of [-1, 1]) { const on = s < 0 ? f < .5 : f >= .5, b = on ? (f * 8 % 1 < .7 ? 1 : .25) : .05; o3.position.set(v.x + cos(v.yaw) * .3 * s, v.y, v.z - sin(v.yaw) * .3 * s); o3.rotation.set(v.pitch, v.yaw, 0, 'YXZ'); o3.updateMatrix(); bar.setMatrixAt(i, o3.matrix); bar.setColorAt(i++, s < 0 ? tint.setRGB(1.5 * b, .12 * b, .16 * b) : tint.setRGB(.15 * b, .35 * b, 1.7 * b)) } }
   bar.count = i; if (i) { bar.instanceMatrix.needsUpdate = true; bar.instanceColor.needsUpdate = true } if (best && alarm.intensity < 3 && sirenLevel() <= 0) { alarm.position.set(best[0].x, best[0].y + 2.6, best[0].z); alarm.color.set(best[1] < .5 ? 0xff2030 : 0x3060ff); alarm.intensity = (8 + 14 * clamp(uNight.value, 0, 1)) * min(1, (38 - bd) / 10) }
 }
-let heard = 0; function sound() { let l = 0, c = 0; for (const u of units) { if (u.job === 'leave' || u.hp <= 0) continue; const x = u.v.x - cam.position.x, z = u.v.z - cam.position.z, d = hypot(x, z) || 1, k = clamp(1.05 - d / 170, 0, 1) ** 1.6; if (k > l) { l = k; c = -((u.v.vx - P.v.x) * x + (u.v.vz - P.v.z) * z) / d } } heard = l; snd.wail(l, W.seen, c) }
+let heard = 0; function sound() { let l = 0, c = 0; for (const u of units) { if (u.job === 'leave' || u.hp <= 0) continue; const x = u.v.x - cam.position.x, z = u.v.z - cam.position.z, d = hypot(x, z) || 1, k = clamp(1.05 - d / 170, 0, 1) ** 1.6; if (k > l) { l = k; c = -((u.v.vx - P.v.x) * x + (u.v.vz - P.v.z) * z) / d } } if (P.ride?.siren) l = max(l, .75); heard = l; snd.wail(l, W.seen, c) }
 export const loud = () => heard;
 /* for the HUD: the bearing of every car and officer near you, relative to where you look */
 const near8 = []; export function chasers() { near8.length = 0; if (!stars()) return near8; const add = (x, z, on, r) => { const dx = x - P.p.x, dz = z - P.p.z, d = hypot(dx, dz); if (d < r && near8.length < 8) near8.push({ a: wrap(P.yaw - Math.atan2(-dx, -dz)), k: clamp(1.15 - d / r, .15, .95).toFixed(2), on }) }; units.forEach((u, i) => u.job === 'hunt' && add(u.v.x, u.v.z, (floor(G.time * 5.2) + i) % 2, 95)); for (const m of men) if (m.down <= 0 && m.job === 'chase') add(m.p.x, m.p.z, true, 40); return near8 }
