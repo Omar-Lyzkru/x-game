@@ -25,6 +25,8 @@ export function crime(kind, n = 0, f) {
 /* gave up, or passed out: they take back what you stole */
 export function lost() { if (!stars()) return; W.took = min(G.cash, W.loot); G.cash -= W.took; if (W.took) { ui.cash(-W.took); ui.toast(`The police took back $${W.took}`) } end() }
 function end() { W.heat = W.loot = W.hid = W.grab = W.eta = W.shots = 0; W.seen = false; off = 0; for (const u of units) { u.job = 'leave'; u.t = 0 } for (const m of men) m.job = 'leave' }
+/* nobody knows any more which car you are in */
+export const forget = () => { if (stars()) end() };
 function bust() { if (P.ride) dismount(); W.took = min(G.cash, W.loot); G.cash -= W.took; W.fine = PO.fine(); W.bust = 3; snd.play('cuffs'); { let b = null, q = 9; for (const m of men) { const d = hypot(m.p.x - P.p.x, m.p.z - P.p.z); if (d < q) { q = d; b = m } } if (b) say(b.o, 'caught') } feel.kick(-.2, .1); end() }
 export const bustDark = () => W.bust > 0 ? clamp(min((3 - W.bust) * .9, W.bust * 1.4), 0, .96) : 0;
 export const record = () => stars() ? { heat: W.heat, loot: W.loot } : null;
@@ -113,7 +115,7 @@ export function initPolice() { // built once, so nobody has to be made in the mi
 }
 export function shotCar(v, n) { const u = units.find(u => u.v === v); if (!u || u.hp <= 0) return; u.hp -= n; if (u.hp <= 0) { crime('wreck'); snd.play('crash', .6); if (u.crew) getOut(u, 9); v.full = false } }
 function hitMan(f, len) { for (const m of men) { if (m.down > 0) continue; const x = m.p.x - cam.position.x, y = m.p.y + 1.05 - cam.position.y, z = m.p.z - cam.position.z, t = x * f.x + y * f.y + z * f.z; if (t < 0 || t > len || hypot(x - f.x * t, (y - f.y * t) * .38, z - f.z * t) > .36) continue; const h = ray(cam.position, f, t); if (h && h.t < t - .5) continue; fall(m, f.x * 3, f.z * 3); return true } return false }
-function fall(m, x, z) { m.down = 8; m.v.set(x, 2.5, z); snd.play('yelp'); say(m.o, 'hurt', 20); crime('officer') }
+export function fall(m, x, z) { m.down = 8; m.v.set(x, 2.5, z); snd.play('yelp'); say(m.o, 'hurt', 20); crime('officer') }
 function getOut(u, max_ = 1) {
   for (let k = 0; k < max_ && u.crew > 0 && men.length < PO.men; k++) { const v = u.v; let put = null; for (const s of u.side > 0 ? [-1, 1] : [1, -1]) { const x = v.x + cos(v.yaw) * 1.55 * s - sin(v.yaw) * .3 * k, z = v.z - sin(v.yaw) * 1.55 * s - cos(v.yaw) * .3 * k; gatherBoxes(tmp, tp.set(x, v.y, z), 1.5); if (!tmp.some(b => b !== v.box && x + .3 > b.x0 && x - .3 < b.x1 && z + .3 > b.z0 && z - .3 < b.z1 && topOf(b, x, z) > v.y + .6 && b.y0 < v.y + 1.7)) { put = [x, z, s]; break } } if (!put) return; u.crew--; u.out++; const o = pool.pop(); if (!o) return; const m = { o, g: o.g, u, p: V(put[0], v.y, put[1]), v: V(), yaw: v.yaw, sp: 0, step: 0, down: 0, job: 'chase', see: true, t: 0, near: [], dodge: 0, dt: 0, lie: 0, reach: 0 }; m.g.position.copy(m.p); m.g.visible = true; scene.add(m.g); men.push(m); if (rnd() < .6) say(o, 'cop', 40); snd.play('door'); u.side *= -1 }
 }
@@ -171,7 +173,7 @@ export function updatePolice(dt) {
   for (let i = wrecks.length - 1; i >= 0; i--) { const v = wrecks[i]; if (v.smoke > 0 && (v.smoke -= dt) && Math.random() < dt * 12) part(v.x - sin(v.yaw) * 1.6, v.y + 1, v.z - cos(v.yaw) * 1.6, rnd(-.4, .4), rnd(1, 2.4), rnd(-.4, .4), 0x50505a, .3, 1.6, { al: .5, grow: 1.1 }); if (v !== pc && hypot(v.x - t.x, v.z - t.z) > 215) { wrecks.splice(i, 1); dropCar(v) } }
   for (const m of [...men]) walk(m, dt);
   // caught: an officer has a hand on you, and you are not getting away
-  let hold = false; if (n && !(W.bust > 0)) for (const m of men) { if (m.down > 0 || m.job !== 'chase') continue; const d = hypot(m.p.x - t.x, m.p.z - t.z); if (abs(m.p.y - P.p.y) < 1.5 && (P.ride ? d < 2.9 && playerSpeed() < 3.5 : d < 1.75)) hold = true } if (hold) { W.grab += dt / (P.ride ? 1.7 : 1.15); if (!P.ride && P.ground) { P.v.x *= exp(-2.5 * dt); P.v.z *= exp(-2.5 * dt) } if (W.grab >= 1) bust() } else W.grab = max(0, W.grab - dt * 1.4);
+  let hold = false; if (n && !(W.bust > 0)) for (const m of men) { if (m.down > 0 || m.job !== 'chase') continue; const d = hypot(m.p.x - t.x, m.p.z - t.z); if (abs(m.p.y - P.p.y) < 1.5 && (P.ride ? d < 2.9 && playerSpeed() < 3.5 : d < 1.75)) hold = true } if (hold) { W.grab += dt / (P.ride ? 1.7 : 1.15) * (PO.held?.() ?? 1); if (!P.ride && P.ground) { P.v.x *= exp(-2.5 * dt); P.v.z *= exp(-2.5 * dt) } if (W.grab >= 1) bust() } else W.grab = max(0, W.grab - dt * 1.4);
   if (W.bust > 0 || W.grab > .1) meet(P.p.x, P.p.z); lights(); sound();
 }
 /* after everything has moved: cars that touch, and cars that touch you */

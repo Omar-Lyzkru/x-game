@@ -1,6 +1,6 @@
 // Where the rare places are. Only numbers in here: the world worker builds from it, and the game asks it for the way to one.
 // The map is cut into big squares. A square may hold one place of a kind, on the first tile in it that is fit for it, so a seed always has the same ones.
-import { hash, noise, smooth, floor, abs, max, min, hypot, isCity, cityField, peakField, lane, roadZ, dryAt, hAt, wet, avoid, CS } from './util.js'; import { flatIn } from './areas.js';
+import { rng, hash, noise, smooth, floor, abs, max, min, hypot, isCity, cityField, peakField, lane, roadZ, dryAt, hAt, wet, avoid, CS } from './util.js'; import { flatIn, areaOf } from './areas.js';
 export const SITE = { farm: { size: 11, odds: .85, salt: 301, rough: 9 }, camp: { size: 15, odds: .85, salt: 311, rough: 9 }, bunker: { size: 42, odds: .95, salt: 321, rough: 7 } }; // size: how many tiles wide a square is. rough: most metres of height difference
 export const NAMES = { farm: 'Cartel farm', camp: 'Mask Clan camp', bunker: 'Bunker', air: 'Airfield', west: 'Old town', base: 'Army base' };
 /* how much a spot belongs to the mushroom forest, 0 to 1 */
@@ -17,6 +17,10 @@ export function siteIn(kind, gx, gz) {
 /* rivers bend round them */
 avoid.near = (x, z) => { const l = []; for (const k in SITE) { const S = SITE[k].size * CS; for (let j = floor((z - 140) / S); j <= floor((z + 140) / S); j++) for (let i = floor((x - 140) / S); i <= floor((x + 140) / S); i++) { const s = siteIn(k, i, j); if (s) l.push(s) } } return l };
 export function siteAt(cx, cz) { for (const k of ['bunker', 'camp', 'farm']) { const s = siteIn(k, floor(cx / SITE[k].size), floor(cz / SITE[k].size)); if (s && s.cx === cx && s.cz === cz) return s } return null }
+/* the bank on a block, if it has one: worked out the way gen.js deals out its stores, so nobody has to go there first. x, z: in front of its door */
+export function bankAt(cx, cz) { if (!isCity(cx, cz) || gasAt(cx, cz) || carsAt(cx, cz)) return null; const base = ((cx + cz * 2) % 4 + 4) % 4; if (!(base & 1)) return null; const R = rng(floor(hash(cx, cz, 99) * 4294967296)); if (R() < .13) return null; const s0 = floor(R() * 4), s1 = R() < .6 ? (s0 + 1 + floor(R() * 3)) % 4 : -1, q = base === 3 ? s0 : s1; if (q < 0) return null; const x0 = cx * CS + 8 + (q & 1) * 26, z0 = cz * CS + 8 + (q >> 1) * 26; return { id: 'bank' + cx + '_' + cz, cx, cz, style: areaOf(cx, cz), x: q & 1 ? x0 + 23 : x0 - 1, z: z0 + 11, out: q & 1 ? 1 : -1 } }
+/* the nearest banks of a style (none: any), the closest first */
+export function banks(style, x, z, n = 3, reach = 46) { const i = floor(x / CS), j = floor(z / CS), l = []; for (let r = 0; r <= reach && !(l.length >= n && l[n - 1].d < (r - 1) * CS); r++) { for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b += abs(a) === r ? 1 : max(1, 2 * r)) { const s = bankAt(i + a, j + b); if (s && (!style || s.style === style)) l.push({ ...s, d: hypot(s.x - x, s.z - z) }) } l.sort((a, b) => a.d - b.d) } return l.slice(0, n) }
 /* the nearest place of a kind that `skip` does not turn down */
 export function nearest(kind, x, z, skip = () => false, reach = 3) { const S = SITE[kind].size * CS, gx = floor(x / S), gz = floor(z / S); let b = null, bd = 1e9; for (let j = -reach; j <= reach; j++) for (let i = -reach; i <= reach; i++) { const s = siteIn(kind, gx + i, gz + j); if (!s || siteAt(s.cx, s.cz) !== s || skip(s)) continue; const d = hypot(s.x - x, s.z - z); if (d < bd) { bd = d; b = s } } return b && { ...b, d: bd } }
 /* somebody selling in an alley of this block */
@@ -43,6 +47,8 @@ export function bigAt(cx, cz) { for (const k in BIG) { const r = bigOf(k, cx, cz
 export const levelled = (s, x, z) => smooth(.5, EDGE, min(x - s.x0, s.x1 - x, z - s.z0, s.z1 - z));
 /* the way planes come in: a strip before and behind every runway where no tall tree stands */
 export const RUNWAY = { air: 18, base: 23 }; export function flightWay(cx, cz) { const l = []; for (const d of [-4, -3, -2, -1, 1, 2, 3, 4]) { const s = bigAt(cx, cz + d); if (s && RUNWAY[s.kind]) l.push(s.x0 + RUNWAY[s.kind]) } return l.length ? x => l.some(a => abs(x - a) < 19) : () => false }
+/* all of a kind round here, the closest first */
+export function allBig(kind, x, z, reach = 2) { const S = BIG[kind].size * CS, gx = floor(x / S), gz = floor(z / S), l = []; for (let j = -reach; j <= reach; j++) for (let i = -reach; i <= reach; i++) { const s = bigIn(kind, gx + i, gz + j); if (s) l.push({ ...s, d: hypot(s.x - x, s.z - z) }) } return l.sort((a, b) => a.d - b.d) }
 export function nearestBig(kind, x, z, reach = 2) { const S = BIG[kind].size * CS, gx = floor(x / S), gz = floor(z / S); let b = null, bd = 1e9; for (let j = -reach; j <= reach; j++) for (let i = -reach; i <= reach; i++) { const s = bigIn(kind, gx + i, gz + j); if (!s) continue; const d = hypot(s.x - x, s.z - z); if (d < bd) { bd = d; b = s } } return b && { ...b, d: bd } }
 
 /* ---------- a car dealer: a whole block, one to every part of town that has room for it. Never where somebody can live ---------- */
