@@ -14,9 +14,10 @@ try {
   $I = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties, Windows.Media.Control, ContentType = WindowsRuntime]
   $all = Wait ($M::RequestAsync()) $M
 } catch { [Console]::Out.WriteLine('{"st":"cannot"}'); exit }
-$read = [Console]::In.ReadLineAsync(); $old = ''; $n = 0
+$in = New-Object System.IO.StreamReader ([Console]::OpenStandardInput()) # [Console]::In would wait for a line and hold everything up
+$read = $in.ReadLineAsync(); $old = ''; $n = 0
 while ($true) {
-  $cmd = $null; if ($read.Wait(200)) { $cmd = $read.Result; if ($null -eq $cmd) { exit }; $read = [Console]::In.ReadLineAsync() }
+  $cmd = $null; if ($read.Wait(200)) { $cmd = $read.Result; if ($null -eq $cmd) { exit }; $read = $in.ReadLineAsync() }
   $n++; if (-not $cmd -and $n % 5) { continue }
   $o = @{ st = 'none' }
   try {
