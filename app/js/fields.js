@@ -1,7 +1,7 @@
 // The big open places: a car dealer in town and an airfield in the country. Runs in the world worker. The tools come from gen.js.
 import { PI, sin, cos, abs, min, max, floor, hash, rng, L, CS } from './util.js';
 /* letters of four by five dots, for signs made of small blocks */
-const AZ = { A: '69f99', B: 'e9e9e', C: '78887', D: 'e999e', E: 'f8e8f', F: 'f8e88', G: '78b97', H: '99f99', I: 'e444e', J: '11196', K: '9aca9', L: '8888f', M: '9ff99', N: '9dfb9', O: '69996', P: 'e9e88', R: 'e9ea9', S: '7861e', T: 'e4444', U: '99996', V: '99966', W: '999f9', Y: '99644', '&': '4a5a5', ' ': '00000', '-': '00700' };
+const AZ = { A: '69f99', B: 'e9e9e', C: '78887', D: 'e999e', E: 'f8e8f', F: 'f8e88', G: '78b97', H: '99f99', I: 'f666f', J: '11196', K: '9aca9', L: '8888f', M: '9ff99', N: '9dfb9', O: '69996', P: 'e9e88', R: 'e9ea9', S: '7861e', T: 'f6666', U: '99996', V: '99966', W: '999f9', Y: '99644', '&': '4a5a5', ' ': '00000', '-': '00700' };
 /* put(across, up, size): called for every dot, counted from the middle of the word */
 export function letters(word, s, put) { const n = word.length * 5 - 1; [...word].forEach((ch, i) => { const g = AZ[ch] || AZ[' ']; for (let j = 0; j < 5; j++) { const r = parseInt(g[j], 16); for (let x = 0; x < 4; x++) if (r >> (3 - x) & 1) put((i * 5 + x - n / 2) * s, (4 - j) * s, s) } }) }
 
