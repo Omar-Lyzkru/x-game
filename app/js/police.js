@@ -1,5 +1,5 @@
 // The police: a wanted level, patrol cars that hunt you through the streets, officers on foot, roadblocks, and getting away or getting caught.
-import { THREE, V, scene, dyn, cam, alarm, ray, terrain, footing, chunks, key, gatherBoxes, uNight } from './world.js';
+import { at as areaOf } from './areas.js'; import { THREE, V, scene, dyn, cam, alarm, ray, terrain, footing, chunks, key, gatherBoxes, uNight } from './world.js';
 import { T, PI, sin, cos, abs, min, max, floor, hypot, clamp, damp, exp, rnd, sign, topOf, isCity, CS } from './util.js';
 import { G, opt, ui } from './state.js'; import { P, feel } from './player.js'; import { vehicles, setBox, clash, dismount } from './vehicles.js'; import { D, more, release, traffic, knock } from './traffic.js';
 import { hurt } from './health.js'; import { snd } from './audio.js'; import { hooks, events, meet } from './viewmodel.js'; import { shops, sirenLevel } from './places.js'; import { person, pose } from './people.js'; import { lit } from './lamps.js'; import { part, sparks } from './fx.js'; import { say } from './talk.js';
@@ -15,10 +15,10 @@ const CRIME = { shot: [0, .05], till: [2, .1], clerk: [2, .2], vault: [3, .1], c
 export function crime(kind, n = 0, f) {
   if (!opt.police || W.bust > 0 || kind === 'shot' && PO.excuse?.()) return; const was = stars(); // nobody minds shots at thieves
   if (kind === 'shot') { // a few shots in town are fine, and so is shooting the ground to jump
-    if (f?.y < -.5) return; if (was) { W.last.copy(P.p); W.hid = min(W.hid, 2) } else { if (!inCity(P.p.x, P.p.z) || (W.shots += 1) < 6) return; W.heat = max(W.heat, 1) }
+    if (f?.y < -.5) return; if (was) { W.last.copy(P.p); W.hid = min(W.hid, 2) } else { if (!inCity(P.p.x, P.p.z) || (W.shots += 1) < areaOf(P.p.x, P.p.z).shots) return; W.heat = max(W.heat, 1) }
   }
   const [least, more] = CRIME[kind]; W.heat = clamp(max(W.heat + (kind === 'shot' && !was ? 0 : more), least), 0, 5.4); W.loot += n; W.last.copy(P.p); W.hid = 0;
-  if (!was && stars()) { W.eta = units.length ? 0 : 11 - stars() * 1; W.car = P.ride; W.block = 12; next = 0; off = 0; snd.play('wanted'); ui.toast('The police are on their way') }
+  if (!was && stars()) { W.eta = units.length ? 0 : (11 - stars()) * areaOf(P.p.x, P.p.z).eta; W.car = P.ride; W.block = 12; next = 0; off = 0; snd.play('wanted'); ui.toast('The police are on their way') }
 }
 /* gave up, or passed out: they take back what you stole */
 export function lost() { if (!stars()) return; W.took = min(G.cash, W.loot); G.cash -= W.took; if (W.took) { ui.cash(-W.took); ui.toast(`The police took back $${W.took}`) } end() }
