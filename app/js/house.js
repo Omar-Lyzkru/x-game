@@ -40,7 +40,7 @@ function strike(q) { if (q.g) { scene.remove(q.g); q.face.geometry.dispose(); q.
 
 /* ---------- cars outside ---------- */
 const at = v => { let b = null, m = 1e9; for (const p of H.all) { const d = hypot(v.x - p.x, v.z - p.z); if (d < PLACES[p.type].reach && d < m) { m = d; b = p } } return b }; // the place a car stands at
-const parked = o => { const m = mineHere(); return [...vehicles.values()].filter(v => v !== m && !v.ai && !v.auto && !v.full && moved.has(v.id) && at(v) === o).sort((a, b) => hypot(a.x - o.x, a.z - o.z) - hypot(b.x - o.x, b.z - o.z)).slice(0, PLACES[o.type].cars).map(v => ({ type: v.type, col: v.col, fit: v.fit || null, nos: Math.round(v.nos || 0), x: +v.x.toFixed(2), z: +v.z.toFixed(2), y: +v.y.toFixed(2), yaw: +v.yaw.toFixed(3) })) };
+const parked = o => { const m = mineHere(); return [...vehicles.values()].filter(v => v !== m && !v.own && !v.sale && !v.burnt && !v.ai && !v.auto && !v.full && moved.has(v.id) && at(v) === o).sort((a, b) => hypot(a.x - o.x, a.z - o.z) - hypot(b.x - o.x, b.z - o.z)).slice(0, PLACES[o.type].cars).map(v => ({ type: v.type, col: v.col, fit: v.fit || null, nos: Math.round(v.nos || 0), x: +v.x.toFixed(2), z: +v.z.toFixed(2), y: +v.y.toFixed(2), yaw: +v.yaw.toFixed(3) })) };
 function arrive(p) { if (!p.wait) return; p.wait = false; for (const c of p.cars) { let taken = false; for (const v of vehicles.values()) if (abs(v.x - c.x) < 1.6 && abs(v.z - c.z) < 1.6) taken = true; if (taken) continue; const v = spawnBike(c.x, max(c.y, terrain(c.x, c.z)) + .1, c.z, c.yaw, c.col, c.type); if (c.fit) v.fit = { ...c.fit }; v.nos = c.nos || 0 } }
 
 /* ---------- finding one ---------- */
@@ -74,6 +74,6 @@ const back = (o, box, cars) => { if (!o || !num(o.x, o.y, o.z)) return null; con
 export function restoreHouse(s) {
   if (!s) return; H.deed = s.deed === true ? PLACES.house.price : max(0, +s.deed || 0); /* true: from an older version, good for one house */ const o = back(s.own, s.box, s.cars); if (!o) { if (s.box) inv.box = things(s.box); return }
   H.all = [o, ...(s.more || []).map(m => back(m, m?.box, m?.cars)).filter(Boolean)].slice(0, HO.most); H.all.forEach(trunk); H.main = H.all.find(p => p.id === s.main) || o; enter(o); for (const p of H.all) if (seen.has(p.id)) arrive(p); if (s.home) wake() }
-const KINDS = new Set(['car', 'van', 'bike', 'cycle', 'hatch', 'wagon', 'pickup', 'taxi', 'coupe', 'suv', 'muscle', 'police', 'truck']);
+const KINDS = new Set(['car', 'van', 'bike', 'cycle', 'hatch', 'wagon', 'pickup', 'taxi', 'coupe', 'suv', 'muscle', 'police', 'truck', 'royal', 'super', 'hyper', 'jeep', 'army', 'racer', 'chopper', 'dirt']);
 /* nothing is left of it: for "Reset items and cash" */
 export const loseHouse = () => { for (const q of seen.values()) strike(q); H.all = []; H.own = H.main = null; H.deed = 0; C.home = false; inv.box = null };
