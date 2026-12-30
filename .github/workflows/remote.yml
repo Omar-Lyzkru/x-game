@@ -1,0 +1,17 @@
+# The Spotify remote talks to Windows itself, so it is tried on a real Windows machine whenever it changes. A stand-in player is used, not Spotify.
+name: Remote
+on:
+  push:
+    paths: ['spotify.cjs', 'test/spotify.cjs', 'test/player/**', '.github/workflows/remote.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: dotnet publish test/player -c Release -o test/player/out
+      - run: node test/spotify.cjs
