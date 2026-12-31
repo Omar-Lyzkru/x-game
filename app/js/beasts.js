@@ -1,0 +1,31 @@
+// Draws the animals that tools/build-beasts.mjs sculpted: each kind is one mesh drawn once for the whole herd. Legs, necks, tails and wings bend in the shader.
+import { THREE, scene } from './world.js';
+const KINDS = { deer: 12, stag: 4, fox: 4, dog: 6, rabbit: 12, rat: 10, pigeon: 150, duck: 24, crowf: 110, hawkf: 4, gullf: 16, goosef: 14 }, BIG = ['deer', 'stag', 'dog', 'fox'], c0 = new THREE.Color(), o = new THREE.Object3D(); o.rotation.order = 'YXZ';
+export const herd = {}; // kind: the mesh, once it is loaded
+/* A: step, how far the legs swing, head down, 0 walking to 1 running. B: head to the side, tail to the side, tail up. Birds use B: wing, outer wing */
+const BEND = `attribute vec4 tint, gA; attribute vec3 jt, gB, gC; uniform vec4 uF, uH, uN; varying vec3 vP, vT;
+vec2 turn(vec2 p, vec2 c, float a) { float s = sin(a), k = cos(a); p -= c; return vec2(p.x * k - p.y * s, p.x * s + p.y * k) + c; }
+void bend(inout vec3 p, inout vec3 n) { float b = jt.x; vec2 O = vec2(0.);
+  if (b < 3.5) { bool hind = b > 1.5; float left = mod(b, 2.), at = mix(hind ? .75 - left * .5 : left * .5, hind ? .5 + left * .12 : left * .12, gA.w), ph = gA.x + at * 6.2832, k = max(0., cos(ph)) * gA.y * (hind ? .9 : -1.5) * jt.z, a = sin(ph) * gA.y * jt.y; vec4 J = hind ? uH : uF; p.yz = turn(turn(p.yz, J.zw, k), J.xy, a); n.yz = turn(n.yz, O, k + a); }
+  else if (b < 4.5) { float a = gA.z * jt.y, y = gB.x * jt.y; p.yz = turn(p.yz, uN.xy, a); n.yz = turn(n.yz, O, a); p.xz = turn(p.xz, vec2(0., uN.y), y); n.xz = turn(n.xz, O, y); }
+  else if (b < 5.5) { float a = gB.z * jt.y, y = gB.y * jt.y; p.yz = turn(p.yz, uN.zw, a); n.yz = turn(n.yz, O, a); p.xz = turn(p.xz, vec2(0., uN.w), y); n.xz = turn(n.xz, O, y); }
+  else if (b > 6.5) { float s = p.x < 0. ? -1. : 1.; p.x *= s; n.x *= s; float w = gB.y * jt.z, a = gB.x * jt.y; p.xy = turn(turn(p.xy, uF.zw, w), uF.xy, a); n.xy = turn(n.xy, O, a + w); p.x *= s; n.x *= s; } }
+void main() { vP = position; vT = tint.rgb * mix(vec3(1.), gC, tint.a);`;
+const HAIR = `varying vec3 vP, vT; float bh(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5); }
+float bn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec2 e = vec2(0., 1.); return mix(mix(mix(bh(i), bh(i + e.yxx), f.x), mix(bh(i + e.xyx), bh(i + e.yyx), f.x), f.y), mix(mix(bh(i + e.xxy), bh(i + e.yxy), f.x), mix(bh(i + e.xyy), bh(i + e.yyy), f.x), f.y), f.z); }
+void main() {`;
+/* normals first, then points: three.js works them out in that order */
+const wire = (m, j, coat) => { m.onBeforeCompile = s => { s.uniforms.uF = { value: new THREE.Vector4(...j.slice(0, 4)) }; s.uniforms.uH = { value: new THREE.Vector4(...j.slice(4, 8)) }; s.uniforms.uN = { value: new THREE.Vector4(...j.slice(8, 12)) };
+  s.vertexShader = s.vertexShader.replace('void main() {', BEND); s.vertexShader = coat ? s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvec3 bent = position; bend(bent, objectNormal);').replace('#include <begin_vertex>', 'vec3 transformed = bent;') : s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position, nn = vec3(0., 1., 0.); bend(transformed, nn);');
+  if (coat) s.fragmentShader = s.fragmentShader.replace('void main() {', HAIR).replace('#include <color_fragment>', 'diffuseColor.rgb = vT * (.5 + .5 * bn(vP * uGrain) + .34 * bn(vP * uGrain * vec3(.35, .3, .12)) + .22 * bn(vP * 11.));').replace('varying vec3 vP, vT;', 'uniform vec3 uGrain; varying vec3 vP, vT;'); if (coat) s.uniforms.uGrain = { value: coat } }; m.customProgramCacheKey = () => coat ? 'beast' : 'beast shadow'; return m };
+/* the hair is finer on a small animal */
+const GRAIN = { deer: [210, 160, 60], stag: [210, 160, 60], fox: [260, 200, 70], dog: [240, 190, 60], rabbit: [380, 330, 160], rat: [700, 600, 280], pigeon: [330, 260, 110], duck: [260, 220, 90], crowf: [210, 200, 70], hawkf: [150, 150, 50], gullf: [170, 170, 60], goosef: [130, 130, 45] };
+export const loaded = fetch(new URL('../critters/beasts.bin', import.meta.url)).then(r => r.arrayBuffer()).then(b => { const n = new DataView(b).getUint32(0, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)));
+  for (const k in J) { const q = J[k], a = new Int16Array(b, 4 + n + q.o, q.n * 14), g = new THREE.BufferGeometry(), N = KINDS[k], P = [], R = [], C = [], T = []; for (let i = 0; i < q.n * 14; i += 14) { const v = d => a[i + d] / 32767; P.push(v(0) * 2, v(1) * 2, v(2) * 2); R.push(v(3), v(4), v(5)); C.push(v(6), v(7), v(8), v(9)); T.push(a[i + 10], v(11), v(12)) }
+    for (const [s, l, w] of [['position', P, 3], ['normal', R, 3], ['tint', C, 4], ['jt', T, 3]]) g.setAttribute(s, new THREE.Float32BufferAttribute(l, w)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, 4 + n + q.o + q.n * 28, q.i), 1)); for (const [s, w] of [['gA', 4], ['gB', 3], ['gC', 3]]) { const e = new THREE.InstancedBufferAttribute(new Float32Array(N * w), w); e.setUsage(THREE.DynamicDrawUsage); g.setAttribute(s, e) }
+    const m = new THREE.InstancedMesh(g, wire(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), q.j, new THREE.Vector3(...GRAIN[k])), N); m.count = 0; m.visible = m.frustumCulled = false; if (BIG.includes(k)) { m.castShadow = true; m.customDepthMaterial = wire(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), q.j) } scene.add(m); herd[k] = m } });
+export function begin() { for (const k in herd) herd[k].count = 0 }
+/* one animal for this frame. False when there is no room for more of its kind */
+export function show(k, x, y, z, yaw, pitch, roll, size, col, a = 0, b = 0, c = 0, d = 0, e = 0, f = 0, h = 0) {
+  const m = herd[k]; if (!m || m.count >= KINDS[k]) return false; const i = m.count++; o.position.set(x, y, z); o.rotation.set(pitch, yaw, roll); o.scale.setScalar(size); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.geometry.attributes.gA.setXYZW(i, a, b, c, d); m.geometry.attributes.gB.setXYZ(i, e, f, h); c0.set(col); m.geometry.attributes.gC.setXYZ(i, c0.r, c0.g, c0.b); return true }
+export function end() { for (const k in herd) { const m = herd[k]; m.visible = m.count > 0; if (!m.visible) continue; m.instanceMatrix.needsUpdate = true; for (const s of ['gA', 'gB', 'gC']) m.geometry.attributes[s].needsUpdate = true } }
