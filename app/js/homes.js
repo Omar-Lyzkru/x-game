@@ -1,6 +1,6 @@
 // Plank houses by the country roads, with a yard behind a blue fence, and reading rooms on the ground floor of some town houses. All of them can be walked into.
 // Runs in the world worker. Everything is decided by place (hash) or by its own random numbers, so a seed keeps its layout.
-import { T, PI, sin, cos, abs, min, max, floor, mix, hash, rng, CS, L, isCity, lane, roadZ, stopX, wet, hAt, peakField, STOP } from './util.js'; import { siteAt, glowAt } from './sites.js'; import { kit } from './decor.js'; import { areaAt } from './areas.js';
+import { T, PI, sin, cos, abs, min, max, floor, mix, hash, rng, CS, L, isCity, lane, roadZ, stopX, wet, hAt, peakField, STOP } from './util.js'; import { siteAt, glowAt } from './sites.js'; import { kit } from './decor.js'; import { areaAt } from './areas.js'; import { piece, turned } from './rooms.js';
 
 /* how to build in a room of its own directions. at(u, v) turns them into world x, z. g: seen from far away and throws shadows, dt: small things */
 export function room(at, g, dt, solid) {
@@ -82,11 +82,12 @@ export function house({ x0, zf, s, lo, hi }, Q, { k, H, solid, g, dt, lamp }, ba
   D(.6, y, 5.24, 2.6, y + .3, 6.16, DARK, L.plank); D(.56, y, 5.2, .64, y + .92, 6.18, WOOD, L.plank); D(2.56, y, 5.2, 2.64, y + .6, 6.18, WOOD, L.plank); D(.65, y + .3, 5.27, 2.55, y + .46, 6.13, 0xb8ae98, 0); D(1.25, y + .4, 5.24, 2.555, y + .5, 6.15, 0x5c3a34, 0); D(1.25, y + .5, 5.23, 1.42, y + .515, 6.15, 0x8a7a5c, 0); D(.7, y + .46, 5.45, 1.08, y + .56, 5.98, 0xcfc6b2, 0); hit(.56, y, 5.2, 2.64, y + .5, 6.18);
   D(4.2, y, .22, 5.3, y + .42, .74, 0x5a4434, L.plank); D(4.18, y + .42, .2, 5.32, y + .53, .76, 0x6a5240, L.plank); for (const u of [4.34, 5.06]) D(u, y, .19, u + .1, y + .54, .77, 0x4a4844, L.metal); D(4.69, y + .3, .74, 4.81, y + .46, .775, 0x8a7a4c, L.metal); hit(4.18, y, .19, 5.32, y + .53, .77);
   for (const h of [1.02, 1.42, 1.82]) { D(.16, y + h, 1.38, .19, y + h + .1, 2.34, WOOD, L.plank); for (const v of [1.52, 2.14]) D(.19, y + h + .03, v, .3, y + h + .06, v + .03, DARK, 0) }
-  for (const [u, c] of [[3.35, 1], [5.85, 4]]) { const a = at(u, .19), b = at(0, 0), n = at(0, 1); K.print(a[0], y + 1.6, a[1], n[0] - b[0], n[1] - b[1], .5, .64, c, Q() * .06 - .03) }
+  Q(); for (const [u, c] of [[3.35, 1]]) { const a = at(u, .19), b = at(0, 0), n = at(0, 1); K.print(a[0], y + 1.6, a[1], n[0] - b[0], n[1] - b[1], .5, .64, c, Q() * .06 - .03) }
   }
+  piece('mirror', turned(at, 5.85, .42, 1), y, { g, dt, solid, K, Q, k, lamp });
   // outside: firewood against the wall, a bench, pots
   if (!bad) { const gy = (u, v) => H(...at(u, v)); const v = 4.6; for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) if (j < 3 || Q() < .7) { const a = W + .12 + (j & 1) * .02, b = v - 1.6 + i * .25 + (j & 1) * .1, e = gy(W + .4, b) - .04 + j * .2; D(a, e, b, a + .5 + Q() * .08, e + .19, b + .22, 0x7a6248, L.bark, { top: 0x8a7258 }) } hit(W + .1, lo - .3, v - 1.65, W + .66, gy(W + .4, v) + .75, v); const by = gy(W - 1.7, -.4); D(W - 2.6, by + .4, -.62, W - .8, by + .46, -.24, 0x8a7258, L.plank); for (const u of [W - 2.45, W - 1.05]) D(u, by - .3, -.58, u + .08, by + .4, -.28, 0x5a4636, L.plank); hit(W - 2.6, by, -.62, W - .8, by + .46, -.24); if (Q() < .6) { const p = at(W - 1.5, -.42); K.cat(p[0], by + .46, p[1], F.yaw(0, -1), Q() < .5 ? 0 : 1) } for (let i = 0; i < 3; i++) { const p = at(W + .7, .5 + i * .5); K.pot(p[0], H(p[0], p[1]) - .02, p[1], 1.1) } }
-  g.room = dt.room = null; { const a = at(dm, pv - len - .8), b = at(dm, 1.2); k.homes.push({ kind: 'house', type: bad ? 'wreck' : 'house', area: areaAt(a[0], a[1]), x: a[0], y: H(a[0], a[1]), z: a[1], in: [b[0], y, b[1]], yaw: F.yaw(0, 1), sofa: at(4.2, 2.75), chest: at(4.75, .48), bed: at(1.6, 5.7), rack: at(.26, 1.86), along: F.yaw(0, 1), sign: at(dm + 1.75, -5.65), park: [3.6, -3.2, 8.4, 11.6].map(u => at(dm + u, -8.1)), side: F.yaw(1, 0) }) }
+  g.room = dt.room = null; { const a = at(dm, pv - len - .8), b = at(dm, 1.2); k.homes.push({ kind: 'house', type: bad ? 'wreck' : 'house', area: areaAt(a[0], a[1]), x: a[0], y: H(a[0], a[1]), z: a[1], in: [b[0], y, b[1]], yaw: F.yaw(0, 1), wash: [...at(5.85, .42), y], sofa: at(4.2, 2.75), chest: at(4.75, .48), bed: at(1.6, 5.7), rack: at(.26, 1.86), along: F.yaw(0, 1), sign: at(dm + 1.75, -5.65), park: [3.6, -3.2, 8.4, 11.6].map(u => at(dm + u, -8.1)), side: F.yaw(1, 0) }) }
   yard(F, K, Q, { k, H, dt, dm, solid }, bad) }
 
 /* what is left in an empty house: boards over the windows, a mattress on the floor, a table made of crates and a lamp on it */
