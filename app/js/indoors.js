@@ -39,7 +39,7 @@ function be(a, dt) {
 
 /* ---------- what there is to do ---------- */
 const poor = n => { if (G.cash >= n) return false; snd.play('no'); ui.toast(`You need $${n - G.cash} more`); return true }, pay = n => { money(-n); snd.play('cash') };
-export const offerFor = s => { const I = s && ITEMS[s.id]; if (!I || ['weed', 'joint', 'shrooms', 'acid', 'cigs', 'can', 'fish', 'meal'].some(t => I.type === t || s.id === t) || I.type === 'cigs') return 0; return max(15, Math.round((I.price || 40) * .4 / 5) * 5) };
+export const offerFor = s => { const I = s && ITEMS[s.id]; if (!I || ['weed', 'joint', 'shrooms', 'acid', 'cigs', 'can', 'fish', 'meal', 'game'].some(t => I.type === t || s.id === t) || I.type === 'cigs') return 0; return max(15, Math.round((I.price || 40) * .4 / 5) * 5) };
 const stateOf = q => { let s = kept.get(q.id); if (!s) kept.set(q.id, s = { weed: IN.stock, at: 0, till: 0, met: 0 }); if (s.at && G.time > s.at) { s.at = 0; s.weed = IN.stock } return s };
 export const beer = () => { if (poor(IN.beer)) return; pay(IN.beer); snd.play('gulp'); heal(6); IN.drunk = min(1, (IN.drunk || 0) + .22) }, coffee = () => { if (poor(3)) return; pay(3); snd.play('gulp'); P.boost = 20; ui.toast('You feel awake') }, burger = () => { if (hp.v >= 100) { ui.toast('You are not hungry'); return } if (poor(8)) return; pay(8); snd.play('munch'); heal(45) };
 export function stash(q) { const s = stateOf(q), n = min(5, s.weed); if (!n) { snd.play('no'); ui.toast('He has nothing left for today'); return } if (poor(n * IN.weed)) return; if (!fits('weed', n)) { snd.play('no'); ui.toast('Your inventory is full'); return } pay(n * IN.weed); give('weed', n); s.weed -= n; if (s.weed < 1) s.at = G.time + IN.back; ui.toast(`+${n} weed`) }
