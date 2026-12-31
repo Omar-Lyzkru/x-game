@@ -3,7 +3,7 @@ import { V, scene, cam, uNight, chunks, key, terrain, gatherBoxes, ray, dyn } fr
 import { G, opt } from './state.js'; import { P } from './player.js'; import { person, pose, parted, pace } from './people.js'; import { vehicles } from './vehicles.js'; import { walkers } from './traffic.js'; import { hooks, events, def, meet } from './viewmodel.js'; import { crime } from './police.js'; import { snd } from './audio.js'; import { part, puff } from './fx.js'; import { say } from './talk.js'; import { stars } from './police.js'; import { high } from './high.js'; import { rumour } from './empire.js'; import { caught } from './boom.js';
 export const TW = { count: 2, gap: [100, 480], wild: .3, near: 26, far: 92, walk: 1.05, run: 4.6 }; export const folk = [];
 /* the slider in Settings. Up to two they are a rare sight, above that somebody is always about */
-export function people(n) { TW.count = n; TW.gap = n > 2 ? [.5, 60 / n] : [100, 480]; wait = min(wait, n > 2 ? 2 : 1e9); while (folk.length > n) gone(folk[folk.length - 1]) }
+export function people(n) { TW.count = n; TW.gap = n > 2 ? [.2, 24 / n] : [100, 480]; wait = min(wait, n > 2 ? 2 : 1e9); while (folk.length > n) gone(folk[folk.length - 1]) }
 const tmp = [], tp = V(), tv = V(), R = .24, wrap = a => ((a + PI) % T + T) % T - PI, LANES = [6.5, 7.45, 6.2, 5.72]; let seed = rnd(1e4), wait = 0, tryT = 0; // count: most at once. gap: seconds between one and the next. wild: how much rarer out of town
 
 /* ---------- the pavement: a ring round each block. s runs along a side, d is how far in from the middle of the road ---------- */

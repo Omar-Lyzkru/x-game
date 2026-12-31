@@ -16,7 +16,7 @@ function axis(ax, dt) {
   const p = P.p, v = P.v, d = v[ax] * dt; if (!d) return; p[ax] += d;
   for (const b of near) {
     if (!over(b, p.x, p.z)) continue; const top = topOf(b, p.x, p.z); if (p.y >= top - .005 || p.y + P.h <= b.y0 + .005) continue; const up = top - p.y, lim = P.ground ? MV.step : K.KeyW ? MV.mantle : MV.step * .6;
-    if (up <= lim && !blocked(p.x, top + .01, p.z, P.h)) { P.step -= up; if (!P.ground && up > .4) { snd.play('climb'); feel.vault = .35; v.y = max(v.y, 1) } p.y = top + .002; continue }
+    if (up <= lim && !blocked(p.x, top + .01, p.z, P.h)) { P.step -= up; if (!P.ground && up > .4) { snd.play('scuff'); feel.vault = .35; v.y = max(v.y, 1) } p.y = top + .002; continue }
     const s = ax === 'x' ? [b.x0 - R0, b.x1 + R0] : [b.z0 - R0, b.z1 + R0], pre = p[ax] - d; p[ax] = (d > 0 ? abs(pre - s[0]) <= abs(pre - s[1]) : abs(pre - s[0]) < abs(pre - s[1])) ? s[0] - .001 : s[1] + .001; v[ax] = 0;
   }
 }

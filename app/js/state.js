@@ -8,9 +8,10 @@ opt.steps ??= !read('x-save'); // the first steps (steps.js) are only for somebo
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { } };
 export const saveOpt = () => write('x-options', opt);
 /* a damaged save must not keep the game from starting. What is broken in its main part is set right, and the damaged one is kept under another name */
+export const keepBroken = s => write('x-save-broken', s);
 export function loadGame() {
-  const s = read('x-save'); if (!s) return null; const num = Number.isFinite, bad = []; if (typeof s !== 'object' || Array.isArray(s)) { write('x-save-broken', s); return null }
+  const s = read('x-save'); if (!s) return null; const num = Number.isFinite, bad = []; if (typeof s !== 'object' || Array.isArray(s)) { keepBroken(s); return null }
   const set = (k, ok, v) => { if (!ok) { bad.push(k); s[k] = v } }, was = JSON.stringify(s); set('p', Array.isArray(s.p) && s.p.length === 3 && s.p.every(v => num(v) && Math.abs(v) < 1e7), undefined); /* then you begin at a starting place */ set('yaw', num(s.yaw), 0); set('clock', num(s.clock), .3); set('hp', s.hp === undefined || num(s.hp), 100); set('cash', s.cash === undefined || num(s.cash) && Math.abs(s.cash) < 1e12, 0); set('s', s.s === undefined || Array.isArray(s.s), undefined); set('seed', s.seed === undefined || ['string', 'number'].includes(typeof s.seed), '');
-  if (bad.length) { write('x-save-broken', JSON.parse(was)); console.warn('The save was damaged and has been set right:', bad.join(', ')) } return s }
+  if (bad.length) { keepBroken(JSON.parse(was)); console.warn('The save was damaged and has been set right:', bad.join(', ')) } return s }
 export const saveGame = d => write('x-save', d);
 export const ui = { toast() { }, hp() { }, cash() { }, trick() { } }; // messages on the HUD: ui.js fills these in
